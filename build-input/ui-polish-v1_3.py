@@ -264,4 +264,14 @@ s = s.replace('''        TextView name = text("序程 · 安眠", 24, TEXT, true
 ''', 1)
 
 p.write_text(s, encoding='utf-8')
+
+# Release identity for this layout correction.
+g = Path('app/build.gradle.kts')
+gs = g.read_text(encoding='utf-8')
+gs = gs.replace('versionCode = 120', 'versionCode = 130')
+gs = gs.replace('versionName = "1.2.0"', 'versionName = "1.3.0"')
+g.write_text(gs, encoding='utf-8')
+s = p.read_text(encoding='utf-8')
+s = s.replace('V1.2.0', 'V1.3.0').replace('版本 1.2.0', '版本 1.3.0')
+p.write_text(s, encoding='utf-8')
 print('UI polish V1.3 applied')
