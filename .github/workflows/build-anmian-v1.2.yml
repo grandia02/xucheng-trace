@@ -46,27 +46,6 @@ jobs:
             s=s.replace(left+chr(10)+right,left+chr(92)+'n'+right)
           p.write_text(s)
           PY
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('app/src/main/java/com/xucheng/anmian/MonitorService.java')
-          s=p.read_text()
-          s=s.replace('    private String sourceName = "MIC";', '    private String sourceName = "MIC";\n    private int normalSampleIntervalSeconds = 30;\n    private boolean saveAmbientAudio = true;')
-          s=s.replace('        try {\n            if (StorageUtils.freeBytes(getFilesDir()) < MIN_FREE_BYTES)', '        try {\n            android.content.SharedPreferences prefs = getSharedPreferences("anmian_settings", MODE_PRIVATE);\n            normalSampleIntervalSeconds = Math.max(30, Math.min(120, prefs.getInt("ambient_interval_seconds", 30)));\n            saveAmbientAudio = prefs.getBoolean("save_ambient_audio", true);\n            if (StorageUtils.freeBytes(getFilesDir()) < MIN_FREE_BYTES)')
-          s=s.replace('                if (validSeconds % 30 == 0) writeAmbientSample(pcm, windowStart);', '                if (saveAmbientAudio && validSeconds % normalSampleIntervalSeconds == 0) writeAmbientSample(pcm, windowStart);')
-          s=s.replace('p.println("app_version=1.1.0");', 'p.println("app_version=1.2.0");')
-          s=s.replace('p.println("normal_audio_policy=1_second_8kHz_sample_every_30_seconds");', 'p.println("normal_audio_policy=" + (saveAmbientAudio ? ("1_second_8kHz_sample_every_" + normalSampleIntervalSeconds + "_seconds") : "disabled_by_user"));')
-          s=s.replace('p.println("序程·安眠 V1.1.0 睡眠声音监测报告");', 'p.println("序程·安眠 V1.2.0 睡眠声音监测报告");')
-          s=s.replace('p.println("正常状态稀疏参考音频：" + ambientSamples + " 段（每段 1 秒，8 kHz，间隔 30 秒）");', 'p.println("正常状态稀疏参考音频：" + ambientSamples + " 段（" + (saveAmbientAudio ? ("每段 1 秒，8 kHz，间隔 " + normalSampleIntervalSeconds + " 秒") : "用户已关闭") + "）");')
-          p.write_text(s)
-          p=Path('app/src/main/java/com/xucheng/anmian/SessionRecovery.java')
-          p.write_text(p.read_text().replace('序程·安眠 V1.1.0 睡眠声音监测报告','序程·安眠 V1.2.0 睡眠声音监测报告'))
-          p=Path('app/build.gradle.kts')
-          p.write_text(p.read_text().replace('versionCode = 110','versionCode = 120').replace('versionName = "1.1.0"','versionName = "1.2.0"'))
-          p=Path('README.md')
-          s=p.read_text().replace('V1.1.0','V1.2.0')
-          s=s.replace('- 墨绿色低亮度主界面；应用名称、圆形/自适应 Launcher Icon、前台服务专用通知图标。', '- 墨绿色低亮度主界面；底部四栏导航（今晚、分析、记录、设置）；应用名称、圆形/自适应 Launcher Icon、前台服务专用通知图标。\\n- 分析页提供逐秒声级曲线、逐小时候选事件柱状图、最近七晚候选事件趋势图。\\n- 设置页支持正常参考音频保存开关、采样间隔设置、历史记录自动清理、存储占用查看、全部记录删除及系统权限入口。')
-          p.write_text(s)
-          PY
           bash ./test-core.sh
       - uses: gradle/actions/setup-gradle@v4
         with:
