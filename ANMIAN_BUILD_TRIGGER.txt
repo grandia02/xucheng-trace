@@ -1,0 +1,1 @@
+Trigger the V1.1.0 full-project rebuild after registering workflow on default branch.
