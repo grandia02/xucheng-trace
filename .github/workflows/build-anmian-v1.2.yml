@@ -33,6 +33,21 @@ jobs:
           python3 build-input/patch_v1_2.py
           python3 - <<'PY'
           from pathlib import Path
+          p=Path('app/src/main/java/com/xucheng/anmian/MainActivity.java')
+          s=p.read_text()
+          pairs=[
+            ('变化。','• 候选事件'),
+            ('影响。','• 安静区间'),
+            ('暂停。','• 本应用'),
+            ('版本 1.2.0','本地优先'),
+            ('不上传录音','睡眠声音观察工具')
+          ]
+          for left,right in pairs:
+            s=s.replace(left+chr(10)+right,left+chr(92)+'n'+right)
+          p.write_text(s)
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
           p=Path('app/src/main/java/com/xucheng/anmian/MonitorService.java')
           s=p.read_text()
           s=s.replace('    private String sourceName = "MIC";', '    private String sourceName = "MIC";\n    private int normalSampleIntervalSeconds = 30;\n    private boolean saveAmbientAudio = true;')
