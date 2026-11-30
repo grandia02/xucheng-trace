@@ -30,7 +30,7 @@ jobs:
           tar -xJf build-input/Anmian-V1.1.0-source.tar.xz -C build-input/extracted
           cp -a build-input/extracted/Anmian-V1.0.0/. .
       - name: Run core logic tests
-        run: ./test-core.sh
+        run: bash ./test-core.sh
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
