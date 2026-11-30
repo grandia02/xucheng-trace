@@ -80,5 +80,5 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
             SHA256SUMS.txt
             app-badging.txt
-            Anmian-V1.3.0-source.tar.xz
+            Anmian-V1.3.1-source.tar.xz
           retention-days: 14
