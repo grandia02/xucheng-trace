@@ -1,0 +1,1 @@
+Retry after changing the core test invocation to bash.
