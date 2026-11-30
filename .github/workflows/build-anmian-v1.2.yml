@@ -1,0 +1,85 @@
+name: Build Anmian V1.2.0 Multi-page UI
+on:
+  push:
+    branches: [anmian-v1.2-ui-rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Restore project and apply V1.2.0 UI
+        run: |
+          rm -rf app src build.gradle.kts settings.gradle.kts build.gradle README.md docs tests test-core.sh build-apk.sh .gitignore
+          mkdir -p build-input/extracted
+          cat build-input/part*.b64 | base64 -d > build-input/Anmian-V1.1.0-source.tar.xz
+          echo "6c0823fd9397538bbaac8d75572b9b2d7d77562dfffd05d2536370b8b68ee427  build-input/Anmian-V1.1.0-source.tar.xz" | sha256sum -c -
+          tar -xJf build-input/Anmian-V1.1.0-source.tar.xz -C build-input/extracted
+          cp -a build-input/extracted/Anmian-V1.0.0/. .
+          base64 -d build-input/MainActivity-v1.2.java.gz.b64 | gzip -d > app/src/main/java/com/xucheng/anmian/MainActivity.java
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/com/xucheng/anmian/MonitorService.java')
+          s=p.read_text()
+          s=s.replace('    private String sourceName = "MIC";', '    private String sourceName = "MIC";\n    private int normalSampleIntervalSeconds = 30;\n    private boolean saveAmbientAudio = true;')
+          s=s.replace('        try {\n            if (StorageUtils.freeBytes(getFilesDir()) < MIN_FREE_BYTES)', '        try {\n            android.content.SharedPreferences prefs = getSharedPreferences("anmian_settings", MODE_PRIVATE);\n            normalSampleIntervalSeconds = Math.max(30, Math.min(120, prefs.getInt("ambient_interval_seconds", 30)));\n            saveAmbientAudio = prefs.getBoolean("save_ambient_audio", true);\n            if (StorageUtils.freeBytes(getFilesDir()) < MIN_FREE_BYTES)')
+          s=s.replace('                if (validSeconds % 30 == 0) writeAmbientSample(pcm, windowStart);', '                if (saveAmbientAudio && validSeconds % normalSampleIntervalSeconds == 0) writeAmbientSample(pcm, windowStart);')
+          s=s.replace('p.println("app_version=1.1.0");', 'p.println("app_version=1.2.0");')
+          s=s.replace('p.println("normal_audio_policy=1_second_8kHz_sample_every_30_seconds");', 'p.println("normal_audio_policy=" + (saveAmbientAudio ? ("1_second_8kHz_sample_every_" + normalSampleIntervalSeconds + "_seconds") : "disabled_by_user"));')
+          s=s.replace('p.println("序程·安眠 V1.1.0 睡眠声音监测报告");', 'p.println("序程·安眠 V1.2.0 睡眠声音监测报告");')
+          s=s.replace('p.println("正常状态稀疏参考音频：" + ambientSamples + " 段（每段 1 秒，8 kHz，间隔 30 秒）");', 'p.println("正常状态稀疏参考音频：" + ambientSamples + " 段（" + (saveAmbientAudio ? ("每段 1 秒，8 kHz，间隔 " + normalSampleIntervalSeconds + " 秒") : "用户已关闭") + "）");')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/xucheng/anmian/SessionRecovery.java')
+          p.write_text(p.read_text().replace('序程·安眠 V1.1.0 睡眠声音监测报告','序程·安眠 V1.2.0 睡眠声音监测报告'))
+          p=Path('app/build.gradle.kts')
+          p.write_text(p.read_text().replace('versionCode = 110','versionCode = 120').replace('versionName = "1.1.0"','versionName = "1.2.0"'))
+          p=Path('README.md')
+          s=p.read_text().replace('V1.1.0','V1.2.0')
+          s=s.replace('- 墨绿色低亮度主界面；应用名称、圆形/自适应 Launcher Icon、前台服务专用通知图标。', '- 墨绿色低亮度主界面；底部四栏导航（今晚、分析、记录、设置）；应用名称、圆形/自适应 Launcher Icon、前台服务专用通知图标。\\n- 分析页提供逐秒声级曲线、逐小时候选事件柱状图、最近七晚候选事件趋势图。\\n- 设置页支持正常参考音频保存开关、采样间隔设置、历史记录自动清理、存储占用查看、全部记录删除及系统权限入口。')
+          p.write_text(s)
+          PY
+          bash ./test-core.sh
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build debug APK
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK identity, app icon, navigation source and signature
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee app-badging.txt
+          grep -F "package: name='com.xucheng.anmian' versionCode='120' versionName='1.2.0'" app-badging.txt
+          grep -F "application-label:'序程·安眠'" app-badging.txt
+          grep -Eq "application-icon-[0-9]+:" app-badging.txt
+          grep -F "睡眠分析" app/src/main/java/com/xucheng/anmian/MainActivity.java
+          grep -F "buildSettingsPage" app/src/main/java/com/xucheng/anmian/MainActivity.java
+          if "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | grep -q 'android.permission.INTERNET'; then
+            echo "Unexpected INTERNET permission" >&2
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          sha256sum "$APK" | tee SHA256SUMS.txt
+          tar -cJf Anmian-V1.2.0-source.tar.xz app README.md docs tests test-core.sh build.gradle.kts settings.gradle.kts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anmian-v1.2.0-multipage-ui-debug-apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            SHA256SUMS.txt
+            app-badging.txt
+            Anmian-V1.2.0-source.tar.xz
+          retention-days: 14
