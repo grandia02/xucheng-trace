@@ -85,7 +85,7 @@ class MonitorService:Service(){
     if(eventAt>0&&now>=eventPostUntil){
      pre?.let{writeWav(File(dir,"events/pre_$eventAt.wav"),it,rate)}
      writeWav(File(dir,"events/post_$eventAt.wav"),snapshot(),rate)
-     pre=null;eventAt=0L
+     pre=null;eventAt=0L;lastSound=0L
     }
     if(now-lastNormal>=30000&&eventAt==0L){writeWav(File(dir,"normal/n_$now.wav"),snapshot().takeLast(rate).filterIndexed{idx,_->idx%2==0}.toShortArray(),8000);lastNormal=now}
     synchronized(this){csv?.append("$now,$rms,$mark\n");if(now%10000<1000)csv?.flush()}
