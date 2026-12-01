@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 
 /** Immutable, validated view of one persisted night. Epoch timestamps are the single chart/event time basis. */
 public final class SessionData {
@@ -42,16 +43,17 @@ public final class SessionData {
     public final File directory;
     public final long startMs, endMs;
     public final String state;
+    public final String timeZoneId;
     public final boolean timestampAnomaly;
     public final List<Metric> metrics;
     public final List<Event> events;
     public final List<Gap> gaps;
     public final long validSeconds;
 
-    private SessionData(File dir,long start,long end,String st,boolean anomaly,
+    private SessionData(File dir,long start,long end,String st,String zone,boolean anomaly,
                         List<Metric> m,List<Event> e,List<Gap> g,long valid){
         directory=dir;startMs=start;endMs=Math.max(start+1000,end);state=st;
-        timestampAnomaly=anomaly;metrics=m;events=e;gaps=g;validSeconds=valid;
+        timeZoneId=zone;timestampAnomaly=anomaly;metrics=m;events=e;gaps=g;validSeconds=valid;
     }
 
     public static SessionData load(File dir) throws IOException {
@@ -65,7 +67,8 @@ public final class SessionData {
         long end=parseLong(props.get("end_epoch_ms"),last);
         if(end<=start)end=last;
         long valid=parseLong(props.get("valid_seconds"),metrics.size());
-        return new SessionData(dir,start,end,props.getOrDefault("state","UNKNOWN"),
+        String zone=props.getOrDefault("timezone_id",TimeZone.getDefault().getID());
+        return new SessionData(dir,start,end,props.getOrDefault("state","UNKNOWN"),zone,
                 hasTimestampAnomaly(metrics),metrics,events,gaps,valid);
     }
 
@@ -164,8 +167,8 @@ public final class SessionData {
         for(int i=0;i<n;i++)if(count[i]>0)out[i]=new Bucket((float)(sum[i]/count[i]),min[i],max[i],count[i]);
         return out;
     }
-    public String startLabel(){return new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date(startMs));}
-    public String endLabel(){return new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date(endMs));}
+    public String startLabel(){SimpleDateFormat f=new SimpleDateFormat("HH:mm",Locale.getDefault());f.setTimeZone(TimeZone.getTimeZone(timeZoneId));return f.format(new Date(startMs));}
+    public String endLabel(){SimpleDateFormat f=new SimpleDateFormat("HH:mm",Locale.getDefault());f.setTimeZone(TimeZone.getTimeZone(timeZoneId));return f.format(new Date(endMs));}
     public String durationLabel(){
         long seconds=Math.max(0,(endMs-startMs)/1000L);
         return String.format(Locale.getDefault(),"%d小时%02d分",seconds/3600,(seconds%3600)/60);
