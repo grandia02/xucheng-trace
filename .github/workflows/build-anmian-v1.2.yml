@@ -71,7 +71,7 @@ jobs:
           grep -F "package: name='com.xucheng.anmian.v14' versionCode='140' versionName='1.4.0'" app-badging.txt
           grep -F "application-label:'序程·安眠 1.4'" app-badging.txt
           grep -Eq "application-icon-[0-9]+:" app-badging.txt
-          grep -F "睡眠分析" app/src/main/java/com/xucheng/anmian/MainActivity.java
+          grep -F "整夜报告" app/src/main/java/com/xucheng/anmian/MainActivity.java
           grep -F "buildSettingsPage" app/src/main/java/com/xucheng/anmian/MainActivity.java
           grep -F "setOnApplyWindowInsetsListener" app/src/main/java/com/xucheng/anmian/MainActivity.java
           grep -F "NavIconView" app/src/main/java/com/xucheng/anmian/MainActivity.java
@@ -88,7 +88,7 @@ jobs:
           fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee SHA256SUMS.txt
-          tar -cJf Anmian-V1.4.0-source.tar.xz --exclude='app/build' app README.md docs tests test-core.sh build.gradle.kts settings.gradle.kts AGENTS.md gradlew gradle/wrapper
+          tar -cJf Anmian-V1.4.0-source.tar.xz --exclude='app/build' app README.md docs tests test-core.sh build.gradle.kts settings.gradle.kts AGENTS.md .agents gradle.properties gradlew gradle/wrapper
       - uses: actions/upload-artifact@v4
         with:
           name: anmian-v1.4.0-product-redesign-debug-apk
