@@ -192,7 +192,7 @@ s=replace_method(s,'    private void buildMonitorCard() {','    private View sta
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);cp.leftMargin=dp(12);stateRow.addView(copy,cp);
         c.addView(stateRow);
         LinearLayout stats=horizontal();stats.setPadding(0,dp(14),0,dp(12));
-        stats.addView(statCell("有效采集","0 分钟","liveDuration"),new LinearLayout.LayoutParams(0,-2,1));
+        stats.addView(statCell("监测时长","0 分钟","liveDuration"),new LinearLayout.LayoutParams(0,-2,1));
         stats.addView(statCell("声学候选","0","liveEvents"),new LinearLayout.LayoutParams(0,-2,1));
         stats.addView(statCell("当前声级","--","liveLevel"),new LinearLayout.LayoutParams(0,-2,1));
         c.addView(stats);
@@ -357,6 +357,8 @@ q=q.replace('''            recorder.startRecording();
             status = "监测运行中 · 16 kHz 实时分析";''',1)
 q=q.replace('long windowStart = System.currentTimeMillis() - 1000;','long windowStart = sessionStartMs + (readElapsed - sessionStartElapsedMs) - 1000L;',1)
 q=q.replace('long now = System.currentTimeMillis();','long now = sessionStartMs + (SystemClock.elapsedRealtime() - sessionStartElapsedMs);',1)
+q=q.replace("System.currentTimeMillis(), missingMs","sessionStartMs + (readElapsed - sessionStartElapsedMs), missingMs",1)
+q=q.replace("elapsedSeconds = validSeconds;","elapsedSeconds = Math.max(0, (readElapsed - sessionStartElapsedMs) / 1000L);",1)
 q=q.replace('''                    long missingMs = readElapsed - previousReadElapsed - 1000;
                     gapCount++;
                     gapsWriter.write(String.format(Locale.US, "%d,%d,\\\\"capture_thread_delay_or_audio_gap\\\\"%n", System.currentTimeMillis(), missingMs));''','''                    long missingMs = readElapsed - previousReadElapsed - 1000;
