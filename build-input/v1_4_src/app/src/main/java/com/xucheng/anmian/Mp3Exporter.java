@@ -43,6 +43,7 @@ public final class Mp3Exporter {
                 out.flush();
             }
         }catch(IllegalStateException e){throw new IOException("MP3 编码器不可用："+e.getMessage(),e);}
+        catch(UnsatisfiedLinkError e){throw new IOException("MP3 编码库未能加载",e);}
         if(listener!=null)listener.onProgress(100);
     }
 
