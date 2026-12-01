@@ -64,7 +64,7 @@ public final class ClipPlayerDialog {
         forward.setOnClickListener(v->{if(prepared[0])player.seekTo(Math.min(duration[0],player.getCurrentPosition()+10000));});
         play.setEnabled(false);
         play.setOnClickListener(v->{if(!prepared[0])return;if(player.isPlaying()){player.pause();playing[0]=false;play.setText("播放");}else{player.start();playing[0]=true;play.setText("暂停");handler.removeCallbacks(update);handler.post(update);}});
-        export.setOnClickListener(v->{if(exportListener!=null)exportListener.onExport(file);});
+        export.setOnClickListener(v->{if(exportListener!=null)exportListener.onExport(file);dialog.dismiss();});
         try{
             player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             player.setDataSource(file.getAbsolutePath());
