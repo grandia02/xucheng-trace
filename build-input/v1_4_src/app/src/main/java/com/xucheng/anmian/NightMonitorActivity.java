@@ -50,6 +50,6 @@ public final class NightMonitorActivity extends Activity {
     private GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));return d;}
     private int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private String format(long s){return String.format(Locale.getDefault(),"%d:%02d:%02d",s/3600,(s%3600)/60,s%60);}
-    @Override protected void onResume(){super.onResume();handler.post(refresh);}
-    @Override protected void onPause(){handler.removeCallbacks(refresh);super.onPause();}
+    @Override protected void onResume(){super.onResume();if(pulse!=null)pulse.setActive(MonitorService.running);handler.post(refresh);}
+    @Override protected void onPause(){handler.removeCallbacks(refresh);if(pulse!=null)pulse.setActive(false);super.onPause();}
 }
