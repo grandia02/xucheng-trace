@@ -70,7 +70,7 @@ strings.write_text(ss,encoding="utf-8")
 main=APP/"src/main/java/com/xucheng/anmian/MainActivity.java"
 s=main.read_text(encoding="utf-8")
 s=s.replace('import android.widget.TextView;\n','import android.widget.TextView;\nimport android.widget.ProgressBar;\n',1)
-s=s.replace('import java.util.Locale;\n','import java.util.Locale;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.atomic.AtomicBoolean;\n',1)
+s=s.replace('import java.util.Locale;\n','import java.util.Locale;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.atomic.AtomicBoolean;\nimport java.util.Calendar;\nimport java.util.TimeZone;\n',1)
 s=s.replace('private static final int REQUEST_EXPORT = 120;','private static final int REQUEST_EXPORT = 120;\n    private static final int REQUEST_EXPORT_MP3 = 121;',1)
 s=s.replace('''    private long lastHistoryRefresh;
 
@@ -145,7 +145,9 @@ s=replace_method(s,'    private void buildTrendsPage() {','    private void buil
             File clip=new File(event.clipPath);LinearLayout row=horizontal();
             LinearLayout detail=new LinearLayout(this);detail.setOrientation(LinearLayout.VERTICAL);
             detail.addView(text(event.type,12,TEXT,true));
-            String when=new SimpleDateFormat("HH:mm:ss",Locale.getDefault()).format(new Date(event.startMs));
+            SimpleDateFormat eventFmt=new SimpleDateFormat("HH:mm:ss",Locale.getDefault());
+            eventFmt.setTimeZone(TimeZone.getTimeZone(data.timeZoneId));
+            String when=eventFmt.format(new Date(event.startMs));
             long seconds=Math.max(0,(event.endMs-event.startMs)/1000L);
             detail.addView(text(when+" · "+seconds+" 秒"+(event.complete?"":" · 片段不完整"),10,MUTED,false));
             row.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
@@ -167,11 +169,15 @@ s=replace_method(s,'    private void buildTrendsPage() {','    private void buil
 
     private Series loadHourlySeries(SessionData data){
         List<Float> values=new ArrayList<>();List<String> labels=new ArrayList<>();
-        int hours=Math.max(1,Math.min(16,(int)Math.ceil((data.endMs-data.startMs)/3600000.0)));
+        Calendar hourStart=Calendar.getInstance(TimeZone.getTimeZone(data.timeZoneId),Locale.getDefault());
+        hourStart.setTimeInMillis(data.startMs);
+        hourStart.set(Calendar.MINUTE,0);hourStart.set(Calendar.SECOND,0);hourStart.set(Calendar.MILLISECOND,0);
+        long firstHour=hourStart.getTimeInMillis();
+        int hours=Math.max(1,Math.min(16,(int)Math.ceil((data.endMs-firstHour)/3600000.0)));
         long[] counts=new long[hours];
-        for(SessionData.Event e:data.events){int index=(int)((e.startMs-data.startMs)/3600000L);if(index>=0&&index<hours)counts[index]++;}
-        SimpleDateFormat fmt=new SimpleDateFormat("HH",Locale.getDefault());
-        for(int i=0;i<hours;i++){labels.add(fmt.format(new Date(data.startMs+i*3600000L)));values.add((float)counts[i]);}
+        for(SessionData.Event e:data.events){int index=(int)((e.startMs-firstHour)/3600000L);if(index>=0&&index<hours)counts[index]++;}
+        SimpleDateFormat fmt=new SimpleDateFormat("HH",Locale.getDefault());fmt.setTimeZone(TimeZone.getTimeZone(data.timeZoneId));
+        for(int i=0;i<hours;i++){labels.add(fmt.format(new Date(firstHour+i*3600000L)));values.add((float)counts[i]);}
         return new Series(values,labels);
     }''')
 
