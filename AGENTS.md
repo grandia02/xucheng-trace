@@ -6,6 +6,7 @@ This repository is a privacy-first Android sleep-sound observation app. Before c
 2. `docs/REDESIGN_V1.4_PRODUCT_BRIEF.md`
 3. `docs/PRODUCT_SPEC.md`
 4. `docs/VALIDATION_PLAN.md`
+5. The role-specific skills in `.agents/skills/product-manager`, `.agents/skills/mobile-ui-ux`, `.agents/skills/android-architecture`, and `.agents/skills/qa-release`
 
 ## Mandatory working method
 
