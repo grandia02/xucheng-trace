@@ -119,18 +119,12 @@ s=replace_method(s,'    private void buildTrendsPage() {','    private void buil
         summary.addView(text("状态："+data.state+(data.timestampAnomaly?" · 检测到旧记录时间戳异常，曲线已跳过非递增数据":""),10,data.timestampAnomaly?GOLD:MUTED,false));
         root.addView(summary);addGap(12);
 
-        LinearLayout timeline=card(SURFACE,18);
-        timeline.addView(text("整夜事件总览",17,TEXT,true));
-        timeline.addView(text("横轴为本次实际监测时间；空白区间表示没有可用采集数据。",11,MUTED,false));
-        timeline.addView(new NightTimelineView(this,data),new LinearLayout.LayoutParams(-1,dp(94)));
-        root.addView(timeline);addGap(12);
-
-        LinearLayout sound=card(SURFACE,18);
-        sound.addView(text("整夜声音强度",17,TEXT,true));
-        sound.addView(text("16 kHz 声学窗口的 dBFS 汇总。曲线按真实时间定位，缺失数据不会被连成正常曲线。",11,MUTED,false));
-        sound.addView(new TimeSeriesChartView(this,data),new LinearLayout.LayoutParams(-1,dp(238)));
-        sound.addView(text("该指标反映手机麦克风收到的声音强度，不代表呼吸气流、血氧或睡眠深度。",10,MUTED,false));
-        root.addView(sound);addGap(12);
+        LinearLayout overview=card(SURFACE,18);
+        overview.addView(text("整夜总览",17,TEXT,true));
+        overview.addView(text("事件位置与声音强度共用一条真实时间轴；红色区段表示采集缺口。",11,MUTED,false));
+        overview.addView(new NightOverviewView(this,data),new LinearLayout.LayoutParams(-1,dp(310)));
+        overview.addView(text("声级单位为 dBFS，仅代表手机麦克风收到的声音强度，不代表呼吸气流、血氧或睡眠深度。",10,MUTED,false));
+        root.addView(overview);addGap(12);
 
         LinearLayout hourly=card(SURFACE,18);
         hourly.addView(text("每小时候选事件",17,TEXT,true));
