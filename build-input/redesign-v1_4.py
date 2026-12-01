@@ -184,6 +184,7 @@ s=replace_method(s,'    private void buildMonitorCard() {','    private View sta
         c.addView(top);
         LinearLayout stateRow=horizontal();stateRow.setPadding(0,dp(12),0,dp(4));
         livePulse=new NightPulseView(this);
+        livePulse.setActive(MonitorService.running);
         stateRow.addView(livePulse,new LinearLayout.LayoutParams(dp(68),dp(68)));
         LinearLayout copy=new LinearLayout(this);copy.setOrientation(LinearLayout.VERTICAL);
         liveStatus=text(MonitorService.running?"正在安静监测":"准备开始今晚的记录",20,TEXT,true);
@@ -312,7 +313,7 @@ s=replace_method(s,'    private void updateLiveStatus() {','    private void req
         liveQuality.setText(active?"前台服务运行中 · 麦克风持续采集":"当前未采集 · 需要你主动开始");
         liveQuality.setTextColor(active?GREEN:MUTED);
         liveHint.setText(active?"屏幕关闭后监测仍会继续；锁屏通知可继续查看或一键结束。":"将手机放在床边稳定位置，确认电量和存储空间后开始。");
-        if(livePulse!=null)livePulse.setVisibility(active?View.VISIBLE:View.INVISIBLE);
+        if(livePulse!=null){livePulse.setVisibility(active?View.VISIBLE:View.INVISIBLE);livePulse.setActive(active);}
         if(startMonitorButton!=null)startMonitorButton.setVisibility(active?View.GONE:View.VISIBLE);
         if(nightViewButton!=null)nightViewButton.setVisibility(active?View.VISIBLE:View.GONE);
         if(stopMonitorButton!=null)stopMonitorButton.setVisibility(active?View.VISIBLE:View.GONE);
