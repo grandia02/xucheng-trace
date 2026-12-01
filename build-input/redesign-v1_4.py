@@ -29,15 +29,14 @@ g=g.replace('applicationId = "com.xucheng.anmian.v13"','applicationId = "com.xuc
 g=g.replace('versionCode = 131','versionCode = 140').replace('versionName = "1.3.1"','versionName = "1.4.0"')
 if 'ndkVersion = "27.0.12077973"' not in g:
     g=g.replace('    compileSdk = 35\n','    compileSdk = 35\n    ndkVersion = "27.0.12077973"\n',1)
+if 'ndk { abiFilters' not in g:
+    g=g.replace('versionName = "1.4.0"','versionName = "1.4.0"\n        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }',1)
 if 'externalNativeBuild' not in g:
     g=g.replace('''    compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-''','''    defaultConfig {
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
-    }
-    compileOptions {
+''','''    compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
