@@ -1,7 +1,7 @@
-name: Build Anmian V1.4.0 Product Redesign
+name: Build Anmian V2.0
 on:
   push:
-    branches: [anmian-v1.4-product-redesign]
+    branches: [anmian-v2.0]
   workflow_dispatch:
 permissions:
   contents: read
@@ -48,6 +48,151 @@ jobs:
           PY
           python3 build-input/ui-polish-v1_3.py
           python3 build-input/redesign-v1_4.py
+          python3 - <<'V20PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/com/xucheng/anmian/MainActivity.java')
+          s=p.read_text()
+          def method(signature,next_signature,replacement):
+           global s
+           a=s.index(signature); b=s.index(next_signature,a)
+           s=s[:a]+replacement+'\n\n'+s[b:]
+          s=s.replace('Color.rgb(12, 28, 24)','Color.rgb(9, 22, 18)').replace('Color.rgb(22, 43, 36)','Color.rgb(17, 35, 28)').replace('Color.rgb(29, 55, 46)','Color.rgb(24, 44, 35)').replace('Color.rgb(111, 174, 137)','Color.rgb(174, 213, 180)')
+          s=s.replace('private NightPulseView livePulse;', 'private NightPulseView livePulse;\n    private TextView homeBadge;\n    private long launchAt;\n    private boolean launchPending;')
+          s=s.replace('SessionRecovery.recover(getFilesDir());\n        cleanupOldSessions();','if(!MonitorService.running && !MonitorService.starting){ SessionRecovery.recover(getFilesDir()); cleanupOldSessions(); }')
+          a=s.index('            buildHeader();',s.index('private void renderPage'))
+          b=s.index('        } else if (page == 1)',a)
+          s=s[:a]+'''            buildMonitorCard();
+          '''+s[b:]
+          s=s.replace('        root.addView(footer);','        if(page!=0) root.addView(footer);',1)
+          s=s.replace('V1.4.0','V2.0.0').replace('版本 1.4.0','版本 2.0.0')
+          s=s.replace('{"今晚", "分析", "记录", "设置"}','{"今晚", "报告", "记录", "设置"}')
+          s=s.replace('dp(70)))','dp(76)))')
+          method('    private void buildMonitorCard() {','    private View statCell(','''    private void buildMonitorCard() {
+                  root.setPadding(dp(24),dp(14),dp(24),dp(20));
+                  LinearLayout bar=horizontal();
+                  TextView brand=text("安眠",26,TEXT,true);
+                  brand.setLetterSpacing(.09f);
+                  bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+                  homeBadge=pill("本机 · 私密",GREEN);
+                  bar.addView(homeBadge);root.addView(bar);
+                  addGap(22);
+                  TextView date=text(new SimpleDateFormat("MM月dd日  EEEE",Locale.CHINA).format(new Date()),12,MUTED,false);
+                  date.setGravity(Gravity.CENTER);root.addView(date);
+                  liveStatus=text("愿你一夜安眠",27,TEXT,false);
+                  liveStatus.setGravity(Gravity.CENTER);root.addView(liveStatus);
+                  addGap(8);
+                  livePulse=new NightPulseView(this);livePulse.setActive(false);
+                  root.addView(livePulse,new LinearLayout.LayoutParams(-1,dp(232)));
+                  liveDuration=text("00:00:00",37,TEXT,false);
+                  liveDuration.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));
+                  liveDuration.setGravity(Gravity.CENTER);liveDuration.setSingleLine(true);
+                  root.addView(liveDuration);
+                  liveHint=text("将手机放在床边，开始今晚的记录",12,MUTED,false);
+                  liveHint.setGravity(Gravity.CENTER);root.addView(liveHint);
+                  addGap(15);
+                  LinearLayout stats=horizontal();
+                  stats.addView(statCell("声学候选","—","liveEvents"),new LinearLayout.LayoutParams(0,-2,1));
+                  stats.addView(statCell("当前声级 · dBFS","—","liveLevel"),new LinearLayout.LayoutParams(0,-2,1));
+                  liveEvents=findStatValue(stats,0);liveLevel=findStatValue(stats,1);
+                  for(int i=0;i<2;i++){LinearLayout cell=(LinearLayout)stats.getChildAt(i);cell.setGravity(Gravity.CENTER);for(int j=0;j<cell.getChildCount();j++)((TextView)cell.getChildAt(j)).setGravity(Gravity.CENTER);}
+                  root.addView(stats);addGap(20);
+                  startMonitorButton=button("开始监测",true);
+                  startMonitorButton.setTextSize(17);startMonitorButton.setMinHeight(dp(56));startMonitorButton.setOnClickListener(v->requestAndStart());root.addView(startMonitorButton);
+                  stopMonitorButton=button("结束并保存",true);stopMonitorButton.setTextSize(17);stopMonitorButton.setMinHeight(dp(56));stopMonitorButton.setOnClickListener(v->{try{startService(new Intent(this,MonitorService.class).setAction(MonitorService.ACTION_STOP));}catch(Exception e){MonitorService.status="停止请求失败："+e.getMessage();}updateLiveStatus();});root.addView(stopMonitorButton);
+                  nightViewButton=button("夜间模式",false);nightViewButton.setOnClickListener(v->startActivity(new Intent(this,NightMonitorActivity.class)));root.addView(nightViewButton);
+                  liveQuality=text("仅本机记录 · 无需联网",11,MUTED,false);liveQuality.setGravity(Gravity.CENTER);root.addView(liveQuality);
+                  addGap(22);
+                  View line=new View(this);line.setBackgroundColor(0xFF294237);root.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+                  addGap(12);
+                  LinearLayout recent=horizontal();
+                  LinearLayout copy=new LinearLayout(this);copy.setOrientation(LinearLayout.VERTICAL);
+                  copy.addView(text("上次记录",16,TEXT,true));
+                  File last=latestSession();
+                  copy.addView(text(last==null?"完成监测后，在这里查看整夜报告":new SimpleDateFormat("yyyy.MM.dd  HH:mm",Locale.CHINA).format(new Date(last.lastModified())),12,MUTED,false));
+                  recent.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+                  Button report=button("报告 ›",false);report.setOnClickListener(v->renderPage(1));recent.addView(report,new LinearLayout.LayoutParams(dp(86),-2));
+                  root.addView(recent);updateLiveStatus();
+              }''')
+          method('    private void updateLiveStatus() {','    private void requestAndStart() {','''    private void updateLiveStatus() {
+                  if(liveStatus==null)return;
+                  boolean active=MonitorService.running, preparing=MonitorService.starting;
+                  if(active||preparing||MonitorService.failed||MonitorService.stopping)launchPending=false;
+                  if(launchPending&&android.os.SystemClock.elapsedRealtime()-launchAt>15000){launchPending=false;MonitorService.failed=true;MonitorService.status="启动超时，请检查麦克风与后台权限";}
+                  preparing=preparing||launchPending;
+                  boolean stopping=MonitorService.stopping;
+                  String state=stopping?"正在保存":active?"正在监测":preparing?"正在初始化":MonitorService.failed?"监测异常":"等待开始";
+                  homeBadge.setText(state);
+                  liveStatus.setText(stopping?"正在保存记录":active?"静夜，安心":preparing?"正在准备监测":MonitorService.failed?"监测未能继续":"愿你一夜安眠");
+                  long t=MonitorService.elapsedSeconds;
+                  liveDuration.setText(active||stopping?String.format(Locale.ROOT,"%02d:%02d:%02d",t/3600,t/60%60,t%60):"00:00:00");
+                  liveEvents.setText(active?String.valueOf(MonitorService.eventCount):"—");
+                  liveLevel.setText(active&&MonitorService.lastDbfs>-119?String.format(Locale.US,"%.1f",MonitorService.lastDbfs):"—");
+                  liveHint.setText(active?"持续采集 · 锁屏后继续":preparing?"正在检查麦克风与采集服务":stopping?"请勿强行关闭应用":MonitorService.failed?MonitorService.status:"将手机放在床边，开始今晚的记录");
+                  liveQuality.setText(active?MonitorService.status:preparing?"等待首个完整音频采样":stopping?"正在写入文件与统计报告":"仅本机记录 · 无需联网");
+                  liveQuality.setTextColor(MonitorService.failed?GOLD:MUTED);
+                  if(livePulse!=null)livePulse.setActive(active&&!stopping);
+                  if(startMonitorButton!=null){startMonitorButton.setVisibility(active||stopping?View.GONE:View.VISIBLE);startMonitorButton.setEnabled(!preparing);startMonitorButton.setText(preparing?"正在启动…":MonitorService.failed?"重新开始":"开始监测");}
+                  if(nightViewButton!=null)nightViewButton.setVisibility(active&&!stopping?View.VISIBLE:View.GONE);
+                  if(stopMonitorButton!=null){stopMonitorButton.setVisibility(active||stopping?View.VISIBLE:View.GONE);stopMonitorButton.setEnabled(!stopping);stopMonitorButton.setText(stopping?"正在保存…":"结束并保存");}
+              }''')
+          s=s.replace('if (MonitorService.running) {','if (MonitorService.running || MonitorService.starting || MonitorService.stopping) {')
+          s=s.replace('        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i); else startService(i);\n        Toast.makeText(this, "已发送启动请求，请确认状态变为监测运行中", Toast.LENGTH_LONG).show();','''        MonitorService.failed=false;
+                  launchPending=true;launchAt=android.os.SystemClock.elapsedRealtime();updateLiveStatus();
+                  try{startForegroundService(i);}catch(RuntimeException e){launchPending=false;MonitorService.failed=true;MonitorService.status="启动服务失败："+e.getMessage();updateLiveStatus();}
+          ''')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/xucheng/anmian/MonitorService.java')
+          s=p.read_text()
+          s=s.replace('public static volatile boolean running = false;', 'public static volatile boolean running = false;\n    public static volatile boolean starting=false, stopping=false, failed=false;')
+          s=s.replace('stopRequested = true;\n            status', 'stopRequested = true;\n            stopping=true;\n            status',1)
+          s=s.replace('stopRequested = false;\n        createNotificationChannel();','stopRequested = false;\n        starting=true;stopping=false;failed=false;elapsedSeconds=0;eventCount=0;lastDbfs=-120;\n        createNotificationChannel();')
+          s=s.replace('            stopSelf();\n            return START_NOT_STICKY;', '            starting=false;failed=true;\n            stopSelf();\n            return START_NOT_STICKY;')
+          s=s.replace('                stopSelf();\n                return START_NOT_STICKY;', '                starting=false;failed=true;\n                stopSelf();\n                return START_NOT_STICKY;')
+          s=s.replace('        running = true;\n        status = "正在初始化麦克风…";','        status = "正在初始化麦克风…";')
+          s=s.replace('            recorder.startRecording();','            recorder.startRecording();\n            if(recorder.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException("麦克风未进入录音状态");')
+          s=s.replace('status = "监测运行中 · 16 kHz 实时分析";','status = "等待首个完整采样窗口";')
+          s=s.replace('                validSeconds++;','                validSeconds++;\n                if(validSeconds==1){running=true;starting=false;status="监测运行中 · 16 kHz 实时分析";updateNotification(status);}')
+          s=s.replace('            running = false;','            running = false;starting=false;stopping=false;failed=!failure.isEmpty();')
+          s=s.replace('.setContentTitle("序程·安眠 · 正在监测")','.setContentTitle(running?"序程·安眠 · 正在监测":stopping?"序程·安眠 · 正在保存":"序程·安眠 · 正在初始化")')
+          s=s.replace('.setContentText("监测继续运行 · 可返回查看或结束")','.setContentText(message)')
+          s=s.replace('1.4.0','2.0.0')
+          p.write_text(s)
+          p=Path('app/src/main/java/com/xucheng/anmian/NightPulseView.java')
+          s=p.read_text()
+          s=s.replace('active=value;if(!active)', 'if(active==value)return;active=value;if(!active)')
+          a=s.index('    @Override protected void onDraw')
+          s=s[:a]+'''    @Override protected void onDraw(Canvas c){
+                  super.onDraw(c);float cx=getWidth()/2f,cy=getHeight()/2f;
+                  float r=Math.min(getWidth(),getHeight())*.37f;
+                  p.setStyle(Paint.Style.FILL);
+                  p.setShader(new android.graphics.RadialGradient(cx,cy,r*1.25f,new int[]{0x555B916F,0x182C5D45,0x002C5D45},null,android.graphics.Shader.TileMode.CLAMP));
+                  c.drawCircle(cx,cy,r*1.25f,p);p.setShader(null);
+                  p.setStrokeWidth(1f);p.setStyle(Paint.Style.STROKE);
+                  for(int i=0;i<3;i++){p.setColor(i==0?0xAA759F81:0x33759F81);c.drawCircle(cx,cy,r*(.70f+i*.15f)+(active?phase*r*.045f:0),p);}
+                  p.setStyle(Paint.Style.FILL);
+                  if(active){
+                      p.setColor(0xFFB6D8B7);c.drawCircle(cx,cy,r*.47f,p);
+                      p.setColor(0xFF142C20);
+                      float u=r*.085f;
+                      for(int i=0;i<7;i++){float h=u*(1.2f+(float)Math.abs(Math.sin(i*1.8+phase*6))*3);float x=cx+(i-3)*u*1.35f;c.drawRoundRect(x-u*.27f,cy-h/2,x+u*.27f,cy+h/2,u*.27f,u*.27f,p);}
+                  }else{
+                      p.setShader(new android.graphics.LinearGradient(cx-r*.5f,cy-r*.5f,cx+r*.5f,cy+r*.5f,0xFFE5EBD5,0xFF7EA68A,android.graphics.Shader.TileMode.CLAMP));
+                      android.graphics.Path moon=new android.graphics.Path();
+                      moon.addCircle(cx,cy,r*.49f,android.graphics.Path.Direction.CW);
+                      android.graphics.Path cut=new android.graphics.Path();cut.addCircle(cx+r*.23f,cy-r*.16f,r*.45f,android.graphics.Path.Direction.CW);
+                      moon.op(cut,android.graphics.Path.Op.DIFFERENCE);c.drawPath(moon,p);p.setShader(null);
+                      p.setColor(0xFFBBD5B6);
+                      c.drawCircle(cx+r*.65f,cy-r*.56f,2.5f,p);c.drawCircle(cx-r*.66f,cy-r*.39f,2f,p);c.drawCircle(cx+r*.71f,cy+r*.28f,1.8f,p);
+                  }
+              }
+          }
+          '''
+          p.write_text(s)
+          p=Path('app/build.gradle.kts');s=p.read_text().replace('com.xucheng.anmian.v14','com.xucheng.anmian.v20').replace('versionCode = 140','versionCode = 200').replace('versionName = "1.4.0"','versionName = "2.0.0"');p.write_text(s)
+          p=Path('app/src/main/res/values/strings.xml');p.write_text(p.read_text().replace('序程·安眠 1.4','序程·安眠 2.0'))
+          print('V2.0 product patch applied')
+          
+          V20PY
           git clone --filter=blob:none https://github.com/rubahness/audio-extractor.git /tmp/audio-extractor
           git -C /tmp/audio-extractor checkout 0e1bda8040bd43e336cae9f8f3613b4633d125d4
           mkdir -p app/src/main/cpp/lame
@@ -68,8 +213,8 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee app-badging.txt
-          grep -F "package: name='com.xucheng.anmian.v14' versionCode='140' versionName='1.4.0'" app-badging.txt
-          grep -F "application-label:'序程·安眠 1.4'" app-badging.txt
+          grep -F "package: name='com.xucheng.anmian.v20' versionCode='200' versionName='2.0.0'" app-badging.txt
+          grep -F "application-label:'序程·安眠 2.0'" app-badging.txt
           grep -Eq "application-icon-[0-9]+:" app-badging.txt
           grep -F "整夜报告" app/src/main/java/com/xucheng/anmian/MainActivity.java
           grep -F "buildSettingsPage" app/src/main/java/com/xucheng/anmian/MainActivity.java
@@ -88,13 +233,13 @@ jobs:
           fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee SHA256SUMS.txt
-          tar -cJf Anmian-V1.4.0-source.tar.xz --exclude='app/build' app README.md docs tests test-core.sh build.gradle.kts settings.gradle.kts AGENTS.md .agents gradle.properties
+          tar -cJf Anmian-V2.0.0-source.tar.xz --exclude='app/build' app README.md docs tests test-core.sh build.gradle.kts settings.gradle.kts AGENTS.md .agents gradle.properties
       - uses: actions/upload-artifact@v4
         with:
-          name: anmian-v1.4.0-product-redesign-debug-apk
+          name: anmian-v2.0.0-debug-apk
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             SHA256SUMS.txt
             app-badging.txt
-            Anmian-V1.4.0-source.tar.xz
+            Anmian-V2.0.0-source.tar.xz
           retention-days: 14
