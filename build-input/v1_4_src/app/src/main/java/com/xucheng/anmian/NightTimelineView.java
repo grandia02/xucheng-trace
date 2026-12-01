@@ -8,6 +8,7 @@ import android.view.View;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 
 /** One shared night axis for acoustic candidates and capture gaps. */
 public final class NightTimelineView extends View {
@@ -30,7 +31,7 @@ public final class NightTimelineView extends View {
         p.setColor(0xFFE18B78);
         for(SessionData.Gap g:session.gaps){float gx=x(g.detectedAtMs,left,right);c.drawRoundRect(gx-d(1.5f),trackY-d(13),gx+d(1.5f),trackY+d(13),d(1),d(1),p);}
         p.setTextSize(d(10));p.setColor(0xFF9EAEA3);
-        SimpleDateFormat fmt=new SimpleDateFormat("HH:mm",Locale.getDefault());long span=Math.max(1,session.endMs-session.startMs);
+        SimpleDateFormat fmt=new SimpleDateFormat("HH:mm",Locale.getDefault());fmt.setTimeZone(TimeZone.getTimeZone(session.timeZoneId));long span=Math.max(1,session.endMs-session.startMs);
         for(int i=0;i<5;i++){float px=left+(right-left)*i/4f;String label=fmt.format(new Date(session.startMs+span*i/4));
             float tw=p.measureText(label);c.drawText(label,Math.max(left,Math.min(right-tw,px-tw/2)),h-d(7),p);}
         p.setTextSize(d(9));p.setColor(0xFF8FBE9A);c.drawCircle(left,d(67),d(3),p);c.drawText("鼾声样",left+d(9),d(70),p);
