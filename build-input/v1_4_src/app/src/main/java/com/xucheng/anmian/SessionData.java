@@ -165,6 +165,15 @@ public final class SessionData {
             sum[index]+=m.dbfs;min[index]=Math.min(min[index],m.dbfs);max[index]=Math.max(max[index],m.dbfs);count[index]++;
         }
         for(int i=0;i<n;i++)if(count[i]>0)out[i]=new Bucket((float)(sum[i]/count[i]),min[i],max[i],count[i]);
+        // Explicit capture gaps mask the affected time buckets even if samples exist on both sides.
+        for(Gap gap:gaps){
+            long gapStart=gap.detectedAtMs-gap.durationMs;
+            long gapEnd=gap.detectedAtMs;
+            int first=(int)Math.floor(((double)(gapStart-startMs)/duration)*n);
+            int last=(int)Math.floor(((double)(gapEnd-startMs)/duration)*n);
+            first=Math.max(0,Math.min(n-1,first));last=Math.max(0,Math.min(n-1,last));
+            if(gapEnd>=startMs&&gapStart<=endMs)for(int i=first;i<=last;i++)out[i]=null;
+        }
         return out;
     }
     public String startLabel(){SimpleDateFormat f=new SimpleDateFormat("HH:mm",Locale.getDefault());f.setTimeZone(TimeZone.getTimeZone(timeZoneId));return f.format(new Date(startMs));}
