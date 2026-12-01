@@ -362,8 +362,9 @@ jobs:
            public static void main(String[] args){check(simulate(15).pauseCount==1);check(simulate(15).pauseSeconds==18);check(simulate(130).pauseCount==0);check(simulate(130).longQuietSeconds==133);check(simulate(2).pauseCount==0);AcousticStats a=new AcousticStats();for(int i=0;i<300;i++)a.accept(1000L*i,-30,-20,.04,.8,false);a.finish();check(a.pauseCount==0);check(a.snoreSeconds==0);check(a.noiseSeconds>250);System.out.println("AcousticStatsTest: 8 checks passed");}
           }
           ''')
-          p=Path('test-core.sh');p.write_text(p.read_text()+'\\n'.replace('\\\\n','\\n')+'''javac -encoding UTF-8 -cp "$OUT" -d "$OUT" "$ROOT/app/src/main/java/com/xucheng/anmian/AcousticStats.java" "$ROOT/tests/AcousticStatsTest.java"
-          java -cp "$OUT" com.xucheng.anmian.AcousticStatsTest
+          p=Path('test-core.sh');p.write_text(p.read_text()+chr(10)+'''mkdir -p /tmp/acoustic-test
+          javac -encoding UTF-8 -cp "/tmp/acoustic-test" -d "/tmp/acoustic-test" app/src/main/java/com/xucheng/anmian/AcousticStats.java tests/AcousticStatsTest.java
+          java -cp "/tmp/acoustic-test" com.xucheng.anmian.AcousticStatsTest
           ''')
           
           V21PY
