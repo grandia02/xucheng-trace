@@ -35,6 +35,6 @@ public final class WaveformView extends View {
             float x=i*slot+slot/2f;p.setColor(i/(float)peaks.length<=progress?0xFF9CC5A7:0xFF496557);
             c.drawRoundRect(x-bar/2,mid-bh/2,x+bar/2,mid+bh/2,bar/2,bar/2,p);
         }
-        p.setColor(0xFFE6EFE7);p.setStrokeWidth(dp(1.5f));float px=w*progress;c.drawLine(px,dp(3),px,h-dp(3),p);
+        p.setColor(0xFFE6EFE7);p.setStrokeWidth(1.5f*density);float px=w*progress;c.drawLine(px,dp(3),px,h-dp(3),p);
     }
 }
