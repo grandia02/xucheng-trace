@@ -60,7 +60,8 @@ public final class SessionData {
         List<Metric> metrics=readMetrics(new File(dir,"metrics.csv"));
         List<Event> events=readEvents(new File(dir,"events.csv"),dir);
         List<Gap> gaps=readGaps(new File(dir,"gaps.csv"));
-        long last=metrics.isEmpty()?start:metrics.get(metrics.size()-1).epochMs+1000L;
+        long last=start;
+        for(Metric metric:metrics)last=Math.max(last,metric.epochMs+1000L);
         long end=parseLong(props.get("end_epoch_ms"),last);
         if(end<=start)end=last;
         long valid=parseLong(props.get("valid_seconds"),metrics.size());
@@ -99,7 +100,7 @@ public final class SessionData {
                 String[] p=line.split(",",-1);if(p.length<2)continue;
                 try{
                     long ts=Long.parseLong(p[0].trim());float db=Float.parseFloat(p[1].trim());
-                    if(!Float.isFinite(db)||ts<=previous)continue;
+                    if(!Float.isFinite(db))continue;
                     previous=ts;String quality=p.length>6?p[6].trim():"UNKNOWN";
                     out.add(new Metric(ts,db,quality));
                 }catch(Exception ignored){}
