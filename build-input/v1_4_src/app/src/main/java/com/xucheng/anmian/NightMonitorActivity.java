@@ -18,9 +18,11 @@ import java.util.Locale;
 public final class NightMonitorActivity extends Activity {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private TextView status,duration,events,level;
+    private NightPulseView pulse;
     private final Runnable refresh=new Runnable(){@Override public void run(){
         if(isFinishing())return;
         boolean active=MonitorService.running;
+        if(pulse!=null)pulse.setActive(active);
         status.setText(active?"正在安静监测":"监测已停止");
         duration.setText(format(MonitorService.elapsedSeconds));
         events.setText(String.valueOf(MonitorService.eventCount));
@@ -31,7 +33,7 @@ public final class NightMonitorActivity extends Activity {
         getWindow().setStatusBarColor(0xFF07120E);getWindow().setNavigationBarColor(0xFF07120E);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setGravity(Gravity.CENTER_HORIZONTAL);root.setPadding(dp(28),dp(34),dp(28),dp(28));root.setBackgroundColor(0xFF07120E);
         TextView brand=new TextView(this);brand.setText("序程 · 安眠");brand.setTextColor(0xFF9EAEA3);brand.setTextSize(13);root.addView(brand);
-        NightPulseView pulse=new NightPulseView(this);LinearLayout.LayoutParams pulseLp=new LinearLayout.LayoutParams(dp(190),dp(190));pulseLp.topMargin=dp(34);root.addView(pulse,pulseLp);
+        pulse=new NightPulseView(this);LinearLayout.LayoutParams pulseLp=new LinearLayout.LayoutParams(dp(190),dp(190));pulseLp.topMargin=dp(34);root.addView(pulse,pulseLp);
         status=new TextView(this);status.setTextColor(0xFFE8EFE9);status.setTextSize(22);status.setTypeface(null,1);status.setGravity(Gravity.CENTER);LinearLayout.LayoutParams st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(18);root.addView(status,st);
         duration=new TextView(this);duration.setTextColor(0xFF9CC5A7);duration.setTextSize(34);duration.setGravity(Gravity.CENTER);LinearLayout.LayoutParams du=new LinearLayout.LayoutParams(-1,-2);du.topMargin=dp(12);root.addView(duration,du);
         LinearLayout stats=new LinearLayout(this);stats.setGravity(Gravity.CENTER);stats.setPadding(0,dp(20),0,dp(24));
