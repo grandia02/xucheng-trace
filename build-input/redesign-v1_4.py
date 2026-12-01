@@ -217,7 +217,9 @@ s=replace_method(s,'    private void buildMonitorCard() {','    private View sta
     }''')
 
 s=s.replace('序程 · 安眠  V1.3.1  ·  本地优先  ·  离线运行','序程 · 安眠  V1.4.0  ·  本地优先  ·  离线运行')
+s=s.replace('序程 · 安眠  V1.3.0  ·  本地优先  ·  离线运行','序程 · 安眠  V1.4.0  ·  本地优先  ·  离线运行')
 s=s.replace('版本 1.3.1\\n本地优先','版本 1.4.0\\n本地优先')
+s=s.replace('版本 1.3.0\\n本地优先','版本 1.4.0\\n本地优先')
 
 s=replace_method(s,'    private void addSessionCard(File dir) {','    private void editDiary(File dir) {', '''    private void addSessionCard(File dir) {
         LinearLayout c=card(SURFACE,16);SessionData data=null;
@@ -290,6 +292,7 @@ mp3_methods='''    private void requestMp3Export(File source){
                 runOnUiThread(()->{if(exportDialog!=null&&exportDialog.isShowing())exportDialog.dismiss();Toast.makeText(this,"MP3 已导出（64 kbps 单声道）",Toast.LENGTH_LONG).show();});
             }catch(Exception e){
                 boolean cancelled=cancel.get()||"EXPORT_CANCELLED".equals(e.getMessage());
+                if(cancelled){try{DocumentsContract.deleteDocument(getContentResolver(),destination);}catch(Exception ignored){}}
                 runOnUiThread(()->{if(exportDialog!=null&&exportDialog.isShowing())exportDialog.dismiss();Toast.makeText(this,cancelled?"已取消导出":"MP3 导出失败："+e.getMessage(),Toast.LENGTH_LONG).show();});
             }finally{if(temp.exists())temp.delete();}
         });
