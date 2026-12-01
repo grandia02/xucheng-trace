@@ -332,6 +332,8 @@ s=s.replace('''    @Override protected void onDestroy() { handler.removeCallback
         super.onDestroy();
     }
 ''',1)
+s=s.replace('''    @Override protected void onResume() { super.onResume(); if (currentPage == 2) refreshHistory(); if (currentPage == 0) updateLiveStatus(); }''','''    @Override protected void onResume() { super.onResume(); if (currentPage == 2) refreshHistory(); if (currentPage == 0) updateLiveStatus(); }
+    @Override protected void onPause() { if(livePulse!=null)livePulse.setActive(false); super.onPause(); }''',1)
 main.write_text(s,encoding="utf-8")
 
 # Extend the pure-Java regression suite with session timeline and timestamp checks.
