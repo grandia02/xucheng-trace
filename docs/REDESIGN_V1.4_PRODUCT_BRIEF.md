@@ -70,3 +70,8 @@ Prepare phone → start monitoring → lock phone / leave app → see persistent
 - Verify the foreground service and notification actions on the user's Honor devices / OS build.
 - Verify waveform generation on long event clips stays within memory and latency budgets.
 - Verify timezone changes, wall-clock corrections, and midnight-crossing sessions.
+
+
+## Reference-product review
+
+Sleep Secret on F-Droid was reviewed as a product and interaction reference for the night overview, event timeline, waveform-based clip review, local recording workflow and report structure. Those patterns informed the requirements, but this project keeps its own forest-green visual language, native Android implementation, data model and interaction details. No Sleep Secret source code, assets or branding were copied. Its published project license is GPL-3.0; the V1.4 MP3 encoder is separately sourced from LGPL-2.0 LAME and carries its own notices.
