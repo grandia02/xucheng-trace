@@ -53,6 +53,11 @@ jobs:
           mkdir -p app/src/main/cpp/lame
           cp -a /tmp/audio-extractor/app/src/main/cpp/lame/. app/src/main/cpp/lame/
           bash ./test-core.sh
+          cmake -S app/src/main/cpp -B /tmp/lame-host -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/lame-host --parallel 2
+          mkdir -p /tmp/mp3-smoke/classes
+          javac -d /tmp/mp3-smoke/classes app/src/main/java/io/github/rubahness/audioextractor/LameEncoder.java app/src/main/java/com/xucheng/anmian/Mp3Exporter.java tests/Mp3ExportSmokeTest.java
+          java -Djava.library.path=/tmp/lame-host -cp /tmp/mp3-smoke/classes com.xucheng.anmian.Mp3ExportSmokeTest
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -83,7 +88,7 @@ jobs:
           fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee SHA256SUMS.txt
-          tar -cJf Anmian-V1.4.0-source.tar.xz app README.md docs tests test-core.sh build.gradle.kts settings.gradle.kts AGENTS.md gradlew gradle/wrapper
+          tar -cJf Anmian-V1.4.0-source.tar.xz --exclude='app/build' app README.md docs tests test-core.sh build.gradle.kts settings.gradle.kts AGENTS.md gradlew gradle/wrapper
       - uses: actions/upload-artifact@v4
         with:
           name: anmian-v1.4.0-product-redesign-debug-apk
