@@ -1,7 +1,7 @@
-name: Build Anmian V2.0
+name: Build Anmian V2.1
 on:
   push:
-    branches: [anmian-v2.0]
+    branches: [anmian-v2.1]
   workflow_dispatch:
 permissions:
   contents: read
@@ -193,6 +193,180 @@ jobs:
           print('V2.0 product patch applied')
           
           V20PY
+          python3 - <<'V21PY'
+          from pathlib import Path
+          base=Path('app/src/main/java/com/xucheng/anmian')
+          def modify(name,fn):
+           p=base/(name+'.java');p.write_text(fn(p.read_text()))
+          (base/'AcousticStats.java').write_text('''package com.xucheng.anmian;
+          import java.io.*;
+          import java.util.*;
+          /** Versioned, conservative one-second acoustic proxy. No airflow or sleep-stage inference. */
+          public final class AcousticStats {
+           public long snoreSeconds,pauseSeconds,longQuietSeconds,noiseSeconds,unknownSeconds,validSeconds,pauseCount,longest;
+           public final List<long[]> intervals=new ArrayList<>();
+           private long previous=-1,quietStart=-1;
+           private int quiet=0,stable=0,run=0;
+           private long lastBurst=-1000000,firstBurst=-1;
+           private int burstCount=0;
+           private boolean context=false,wasSnore=false;
+           private double floor=-65,prevDb=-120;
+           private final ArrayList<Long> bursts=new ArrayList<>();
+           public void accept(long t,double db,double peak,double zcr,double low,boolean clipped){
+            if(previous>=0&&(t-previous<500||t-previous>1800)){finish();bursts.clear();burstCount=0;lastBurst=-1000000;stable=0;wasSnore=false;run=0;}
+            previous=t;validSeconds++;
+            boolean noise=clipped||zcr>.30||peak-db>22||db>-8;
+            stable=Math.abs(db-prevDb)<1.2?stable+1:0;prevDb=db;
+            if(stable>=8&&db>floor+8)noise=true;
+            boolean soft=db<Math.max(-53,Math.min(-37,floor+5));
+            if(!noise&&soft&&db>-88)floor=.98*floor+.02*db;
+            boolean snore=!noise&&!soft&&db>Math.max(-54,floor+9)&&zcr>=.008&&zcr<=.20&&low>=.38&&peak-db>=3&&peak-db<=18;
+            if(snore){
+             run++;
+             if(!wasSnore&&t-lastBurst>=1800){if(t-lastBurst>12000){bursts.clear();burstCount=0;}lastBurst=t;burstCount++;}
+             if(run<=6){bursts.add(t);if(bursts.size()>60)bursts.remove(0);if(burstCount>=3){for(long x:bursts){snoreSeconds++;intervals.add(new long[]{x,x+1000,1});}bursts.clear();}}
+            }else run=0;
+            wasSnore=snore;
+            if(noise){noiseSeconds++;finish();burstCount=0;bursts.clear();lastBurst=-1000000;return;}
+            if(soft){
+             if(quiet==0){quietStart=t;context=burstCount>=3&&t-lastBurst<=12000;}
+             quiet++;
+            }else if(quiet>0){
+             if(quiet>120){longQuietSeconds+=quiet;intervals.add(new long[]{quietStart,t,3});}
+             else if(quiet>=10&&context&&snore){pauseCount++;pauseSeconds+=quiet;longest=Math.max(longest,quiet);intervals.add(new long[]{quietStart,t,2});}
+             else unknownSeconds+=quiet;
+             quiet=0;quietStart=-1;context=false;
+            }
+           }
+           public void finish(){if(quiet>120){longQuietSeconds+=quiet;intervals.add(new long[]{quietStart,previous+1000,3});}else unknownSeconds+=quiet;quiet=0;quietStart=-1;context=false;}
+           public static AcousticStats load(File session)throws IOException{
+            AcousticStats a=new AcousticStats();
+            try(BufferedReader r=new BufferedReader(new FileReader(new File(session,"metrics.csv")))){
+             String line=r.readLine();while((line=r.readLine())!=null){String[] p=line.split(",",-1);if(p.length<7)continue;try{a.accept(Long.parseLong(p[0]),Double.parseDouble(p[1]),Double.parseDouble(p[2]),Double.parseDouble(p[3]),Double.parseDouble(p[4]),Boolean.parseBoolean(p[5]));}catch(NumberFormatException ignored){}}
+            }a.finish();return a;
+           }
+           public static String time(long seconds){return String.format(Locale.CHINA,"%d分%02d秒",seconds/60,seconds%60);}
+          }
+          ''')
+          (base/'AudioArchive.java').write_text('''package com.xucheng.anmian;
+          import java.io.*;
+          import java.util.*;
+          /** Audio-only operations. Never changes event indexes, metrics, or reports. */
+          public final class AudioArchive {
+           public static volatile boolean busy=false;
+           public static List<File> files(File session){
+            List<File> out=new ArrayList<>();
+            File[] clips=new File(session,"events").listFiles(f->f.isFile()&&(f.getName().endsWith(".wav")||f.getName().endsWith(".mp3")));
+            if(clips!=null)Collections.addAll(out,clips);
+            for(String name:new String[]{"ambient-samples-8k.pcm","ambient-samples-8k.mp3"}){File f=new File(session,name);if(f.isFile())out.add(f);}
+            return out;
+           }
+           public static File resolve(File f){if(f.isFile())return f;File m=new File(f.getParentFile(),f.getName().replaceFirst("[.]wav$",".mp3"));return m.isFile()?m:f;}
+           private static void le(RandomAccessFile r,long x,int n)throws IOException{for(int i=0;i<n;i++)r.write((int)(x>>(8*i))&255);}
+           private static void wrap(File pcm,File wav)throws IOException{
+            if(pcm.length()%2!=0||pcm.length()>0xffffffffL-36)throw new IOException("PCM 长度无效");
+            try(RandomAccessFile r=new RandomAccessFile(wav,"rw");InputStream in=new FileInputStream(pcm)){
+             r.setLength(0);r.writeBytes("RIFF");le(r,pcm.length()+36,4);r.writeBytes("WAVEfmt ");le(r,16,4);le(r,1,2);le(r,1,2);le(r,8000,4);le(r,16000,4);le(r,2,2);le(r,16,2);r.writeBytes("data");le(r,pcm.length(),4);byte[] b=new byte[32768];int n;while((n=in.read(b))>0)r.write(b,0,n);
+            }
+           }
+           public static long compress(File source)throws IOException{
+            if(source.getName().endsWith(".mp3"))return 0;
+            File target=new File(source.getParentFile(),source.getName().replaceFirst("[.](wav|pcm)$",".mp3"));
+            if(target.exists())throw new IOException("已有同名压缩文件，保留原始录音");
+            File temp=new File(target.getPath()+".partial"),wrapped=null;long before=source.length();
+            try{
+             if(source.getName().endsWith(".pcm")){wrapped=new File(source.getPath()+".wrap.wav");wrap(source,wrapped);}
+             Mp3Exporter.exportWav(wrapped==null?source:wrapped,temp,null,null);
+             try(RandomAccessFile r=new RandomAccessFile(temp,"rw")){if(r.length()<128)throw new IOException("MP3 输出太短");int a=r.read(),b=r.read();if(!(a==255&&(b&224)==224)&&a!='I')throw new IOException("MP3 帧头无效");r.getFD().sync();}
+             if(temp.length()>=before){return 0;}
+             if(!temp.renameTo(target))throw new IOException("无法提交压缩文件");
+             if(!source.delete())throw new IOException("压缩完成但原始文件未删除");
+             return before-target.length();
+            }finally{temp.delete();if(wrapped!=null)wrapped.delete();}
+           }
+          }
+          ''')
+          def main(s):
+           s=s.replace('if(!MonitorService.running && !MonitorService.starting){','if(!MonitorService.running && !MonitorService.starting && !MonitorService.stopping && !AudioArchive.busy){')
+           s=s.replace('        SessionRecovery.recover(getFilesDir());','        if(!MonitorService.running && !MonitorService.starting && !MonitorService.stopping && !AudioArchive.busy)SessionRecovery.recover(getFilesDir());')
+           s=s.replace('    private void requestAndStart() {','    private void requestAndStart() {\n        if(AudioArchive.busy){Toast.makeText(this,"录音整理中，请稍后开始监测",Toast.LENGTH_SHORT).show();return;}')
+           s=s.replace('    private void startMonitorService() {','    private void startMonitorService() {\n        if(AudioArchive.busy)return;')
+           s=s.replace('        data.addView(clear);','''        Button compress=button("一键压缩全部录音",true);compress.setOnClickListener(v->archiveAudio(null,true));data.addView(compress);
+                  Button audioOnly=button("仅删除录音 · 保留历史报告",false);audioOnly.setOnClickListener(v->archiveAudio(null,false));data.addView(audioOnly);
+                  data.addView(text("仅处理音频文件，保留事件索引、声级曲线和统计。压缩为 MP3 后原始音质不可恢复。",11,MUTED,false));
+                  data.addView(clear);''')
+           s=s.replace('                    File[] dirs = getFilesDir().listFiles','                    if(MonitorService.running||MonitorService.starting||MonitorService.stopping||AudioArchive.busy)return;\n                    File[] dirs = getFilesDir().listFiles',1)
+           s=s.replace('deleteRecursive(dir);refreshHistory();','if(!MonitorService.running&&!MonitorService.starting&&!MonitorService.stopping&&!AudioArchive.busy){deleteRecursive(dir);refreshHistory();}')
+           s=s.replace('File clip=new File(event.clipPath);','File clip=AudioArchive.resolve(new File(event.clipPath));')
+           s=s.replace('f.getName().toLowerCase(Locale.ROOT).endsWith(".wav")','(f.getName().toLowerCase(Locale.ROOT).endsWith(".wav")||f.getName().toLowerCase(Locale.ROOT).endsWith(".mp3"))')
+           s=s.replace('试听直接读取本机无损 WAV；导出时才压缩为 MP3。','试听支持 WAV 与 MP3。已删除录音的候选事件仍保留。')
+           s=s.replace('        root.addView(summary);addGap(12);','''        try{
+                      AcousticStats a=AcousticStats.load(latest);
+                      summary.addView(text("声学统计 · 算法 2.1（实验性）",14,GREEN,true));
+                      LinearLayout r1=horizontal();r1.addView(reportStat("鼾声候选时长",AcousticStats.time(a.snoreSeconds)),new LinearLayout.LayoutParams(0,-2,1));r1.addView(reportStat("暂停候选时长",AcousticStats.time(a.pauseSeconds)),new LinearLayout.LayoutParams(0,-2,1));summary.addView(r1);
+                      LinearLayout r2=horizontal();r2.addView(reportStat("暂停候选次数",String.valueOf(a.pauseCount)),new LinearLayout.LayoutParams(0,-2,1));r2.addView(reportStat("最长候选",a.longest+"秒"),new LinearLayout.LayoutParams(0,-2,1));summary.addView(r2);
+                      summary.addView(text("长静音 (>120秒)："+AcousticStats.time(a.longQuietSeconds)+"  ·  干扰窗口："+AcousticStats.time(a.noiseSeconds),12,MUTED,false));
+                      summary.addView(text("未确认静音："+AcousticStats.time(a.unknownSeconds)+"；候选频率："+String.format(Locale.CHINA,"%.1f",a.pauseCount*3600.0/Math.max(1,a.validSeconds))+"次/采集小时（非 AHI）",11,MUTED,false));
+                  }catch(Exception e){summary.addView(text("声学统计数据不可用",12,GOLD,false));}
+                  Button compact=button("压缩本次录音",false);compact.setOnClickListener(v->archiveAudio(latest,true));summary.addView(compact);
+                  Button remove=button("仅删除本次录音",false);remove.setOnClickListener(v->archiveAudio(latest,false));summary.addView(remove);
+                  root.addView(summary);addGap(12);''')
+           pos=s.index('    private void playClip(File f)')
+           s=s[:pos]+'''    private void archiveAudio(File session,boolean compress){
+                  if(MonitorService.running||MonitorService.starting||MonitorService.stopping||AudioArchive.busy){Toast.makeText(this,"请先结束监测或当前整理操作",Toast.LENGTH_LONG).show();return;}
+                  new AlertDialog.Builder(this).setTitle(compress?"压缩录音为 MP3？":"仅删除录音？").setMessage(compress?"压缩完成并校验后删除原始录音。历史统计不变，原始音质不可恢复。":"永久删除录音文件，保留整夜图表和监测统计。").setNegativeButton("取消",null).setPositiveButton("确认",(d,w)->{
+                      if(MonitorService.running||MonitorService.starting||MonitorService.stopping||AudioArchive.busy)return;
+                      AudioArchive.busy=true;
+                      android.app.ProgressDialog progress=new android.app.ProgressDialog(this);progress.setTitle("整理录音");progress.setMessage("正在处理…");progress.setCancelable(false);progress.show();
+                      new Thread(()->{
+                          long saved=0;int done=0,errors=0;
+                          try{
+                              File[] dirs=session==null?getFilesDir().listFiles(f->f.isDirectory()&&f.getName().startsWith("night-")):new File[]{session};
+                              if(dirs!=null)for(File dir:dirs)for(File file:AudioArchive.files(dir)){
+                                  String name=file.getName();runOnUiThread(()->progress.setMessage("正在处理："+name));
+                                  try{if(compress)saved+=AudioArchive.compress(file);else{long n=file.length();if(!file.delete())throw new IOException("删除失败");saved+=n;}done++;}catch(Exception e){errors++;}
+                              }
+                          }finally{
+                              AudioArchive.busy=false;final long total=saved;final int n=done,bad=errors;
+                              runOnUiThread(()->{if(isFinishing()||isDestroyed())return;progress.dismiss();new AlertDialog.Builder(this).setTitle("整理结束").setMessage("处理 "+n+" 个文件，失败 "+bad+" 个，释放 "+formatBytes(total)+"。历史统计保留。").setPositiveButton("确定",null).show();renderPage(currentPage);});
+                          }
+                      },"audio-archive").start();
+                  }).show();
+              }
+          
+          '''+s[pos:]
+           s=s.replace('        if (!f.exists())','        if (!f.exists())',1)
+           s=s.replace('        ClipPlayerDialog.show(this,f,this::export','        ClipPlayerDialog.show(this,f,this::export')
+           s=s.replace('V2.0.0','V2.1.0').replace('版本 2.0.0','版本 2.1.0')
+           return s
+          modify('MainActivity',main)
+          def mp3(s):
+           s=s.replace('long remaining=info.dataBytes;','long remaining=info.dataBytes;\n            if(remaining%2!=0||remaining==0)throw new IOException("PCM 数据长度无效");')
+           s=s.replace('int read=in.read(bytes,0,wanted);','in.readFully(bytes,0,wanted);int read=wanted;')
+           return s
+          modify('Mp3Exporter',mp3)
+          def player(s):
+           s=s.replace('Button export=button(activity,"导出 MP3 · 64 kbps");','Button export=button(activity,"导出 MP3 · 64 kbps");if(file.getName().endsWith(".mp3")){export.setVisibility(View.GONE);}')
+           s=s.replace('试听直接播放本机无损源文件；只有导出时才进行 MP3 压缩。','试听直接播放本机 WAV 或 MP3 文件。')
+           s=s.replace('try{float[] peaks=readPeaks(file,220);','try{if(file.getName().endsWith(".mp3"))return;float[] peaks=readPeaks(file,220);')
+           s=s.replace('for(long j=i*bucket;j<end;j++){int lo=r.read(),hi=r.read();if(hi<0)break;short v=(short)(lo|(hi<<8));max=Math.max(max,Math.abs((long)v));}','byte[] buf=new byte[8192];long remain=end-i*bucket;while(remain>0){int n=(int)Math.min(remain,buf.length/2);r.readFully(buf,0,n*2);for(int j=0;j<n;j++){short v=(short)((buf[j*2]&255)|(buf[j*2+1]<<8));max=Math.max(max,Math.abs((long)v));}remain-=n;}')
+           return s
+          modify('ClipPlayerDialog',player)
+          modify('MonitorService',lambda s:s.replace('app_version=2.0.0','app_version=2.1.0').replace('V2.0.0','V2.1.0').replace('event_clip_max_unresolved_minutes=15','event_clip_max_unresolved_minutes=15\\nacoustic_report_algorithm=2.1').replace('if (m.dbfs <= QUIET_DBFS)','if (m.dbfs <= QUIET_DBFS)'))
+          p=Path('app/build.gradle.kts');p.write_text(p.read_text().replace('com.xucheng.anmian.v20','com.xucheng.anmian.v21').replace('versionCode = 200','versionCode = 210').replace('versionName = "2.0.0"','versionName = "2.1.0"'))
+          p=Path('app/src/main/res/values/strings.xml');p.write_text(p.read_text().replace('序程·安眠 2.0','序程·安眠 2.1'))
+          Path('tests/AcousticStatsTest.java').write_text('''package com.xucheng.anmian;
+          public class AcousticStatsTest {
+           static void check(boolean b){if(!b)throw new AssertionError();}
+           static AcousticStats simulate(int quiet){AcousticStats a=new AcousticStats();long t=1000000;for(int i=0;i<12;i++){boolean b=i%4==0;a.accept(t,-(b?30:65),-(b?20:55),.04,.8,false);t+=1000;}for(int i=0;i<quiet;i++){a.accept(t,-68,-58,.04,.8,false);t+=1000;}a.accept(t,-30,-20,.04,.8,false);a.finish();return a;}
+           public static void main(String[] args){check(simulate(15).pauseCount==1);check(simulate(15).pauseSeconds==18);check(simulate(130).pauseCount==0);check(simulate(130).longQuietSeconds==133);check(simulate(2).pauseCount==0);AcousticStats a=new AcousticStats();for(int i=0;i<300;i++)a.accept(1000L*i,-30,-20,.04,.8,false);a.finish();check(a.pauseCount==0);check(a.snoreSeconds==0);check(a.noiseSeconds>250);System.out.println("AcousticStatsTest: 8 checks passed");}
+          }
+          ''')
+          p=Path('test-core.sh');p.write_text(p.read_text()+'\\n'.replace('\\\\n','\\n')+'''javac -encoding UTF-8 -cp "$OUT" -d "$OUT" "$ROOT/app/src/main/java/com/xucheng/anmian/AcousticStats.java" "$ROOT/tests/AcousticStatsTest.java"
+          java -cp "$OUT" com.xucheng.anmian.AcousticStatsTest
+          ''')
+          
+          V21PY
           git clone --filter=blob:none https://github.com/rubahness/audio-extractor.git /tmp/audio-extractor
           git -C /tmp/audio-extractor checkout 0e1bda8040bd43e336cae9f8f3613b4633d125d4
           mkdir -p app/src/main/cpp/lame
@@ -213,8 +387,8 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee app-badging.txt
-          grep -F "package: name='com.xucheng.anmian.v20' versionCode='200' versionName='2.0.0'" app-badging.txt
-          grep -F "application-label:'序程·安眠 2.0'" app-badging.txt
+          grep -F "package: name='com.xucheng.anmian.v21' versionCode='210' versionName='2.1.0'" app-badging.txt
+          grep -F "application-label:'序程·安眠 2.1'" app-badging.txt
           grep -Eq "application-icon-[0-9]+:" app-badging.txt
           grep -F "整夜报告" app/src/main/java/com/xucheng/anmian/MainActivity.java
           grep -F "buildSettingsPage" app/src/main/java/com/xucheng/anmian/MainActivity.java
@@ -233,13 +407,13 @@ jobs:
           fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee SHA256SUMS.txt
-          tar -cJf Anmian-V2.0.0-source.tar.xz --exclude='app/build' app README.md docs tests test-core.sh build.gradle.kts settings.gradle.kts AGENTS.md .agents gradle.properties
+          tar -cJf Anmian-V2.1.0-source.tar.xz --exclude='app/build' app README.md docs tests test-core.sh build.gradle.kts settings.gradle.kts AGENTS.md .agents gradle.properties
       - uses: actions/upload-artifact@v4
         with:
-          name: anmian-v2.0.0-debug-apk
+          name: anmian-v2.1.0-debug-apk
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             SHA256SUMS.txt
             app-badging.txt
-            Anmian-V2.0.0-source.tar.xz
+            Anmian-V2.1.0-source.tar.xz
           retention-days: 14
