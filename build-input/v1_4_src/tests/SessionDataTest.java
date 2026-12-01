@@ -16,6 +16,7 @@ public final class SessionDataTest {
                 "epoch_ms,dbfs,peak_dbfs,zero_crossing_rate,low_band_ratio,clipped,signal_quality\n"+
                 (start+1000)+",-48,-30,0.1,0.4,false,OK\n"+
                 +(start+60*60*1000)+",-42,-25,0.1,0.4,false,OK\n"+
+                +(start+90*60*1000)+",-44,-28,0.1,0.4,false,OK\n"+
                 (end-1000)+",-51,-31,0.1,0.4,false,OK\n");
         write(new File(root,"events.csv"),
                 "event_no,types,event_start_epoch_ms,trigger_epoch_ms,recovery_epoch_ms,event_duration_seconds,pre_roll_seconds,post_roll_seconds,clip_file,complete\n"+
@@ -36,6 +37,7 @@ public final class SessionDataTest {
         check(buckets[4]!=null,"middle bucket");
         check(buckets[7]!=null,"last bucket");
         check(buckets[2]==null,"missing interval remains empty");
+        check(buckets[6]==null,"explicit capture gap masks an otherwise populated bucket");
         check(buckets.length==8,"bucket count");
         delete(root);
         System.out.println("SessionDataTest: PASS");
