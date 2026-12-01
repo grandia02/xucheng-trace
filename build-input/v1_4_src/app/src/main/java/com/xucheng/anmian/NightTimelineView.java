@@ -29,7 +29,11 @@ public final class NightTimelineView extends View {
             c.drawRoundRect(new RectF(x1,trackY-d(7),Math.min(right,x2),trackY+d(7)),d(4),d(4),p);
         }
         p.setColor(0xFFE18B78);
-        for(SessionData.Gap g:session.gaps){float gx=x(g.detectedAtMs,left,right);c.drawRoundRect(gx-d(1.5f),trackY-d(13),gx+d(1.5f),trackY+d(13),d(1),d(1),p);}
+        for(SessionData.Gap g:session.gaps){
+            float gx1=x(g.detectedAtMs-g.durationMs,left,right),gx2=x(g.detectedAtMs,left,right);
+            if(gx2-gx1<d(3))gx2=gx1+d(3);
+            c.drawRoundRect(new RectF(gx1,trackY-d(13),Math.min(right,gx2),trackY+d(13)),d(2),d(2),p);
+        }
         p.setTextSize(d(10));p.setColor(0xFF9EAEA3);
         SimpleDateFormat fmt=new SimpleDateFormat("HH:mm",Locale.getDefault());fmt.setTimeZone(TimeZone.getTimeZone(session.timeZoneId));long span=Math.max(1,session.endMs-session.startMs);
         for(int i=0;i<5;i++){float px=left+(right-left)*i/4f;String label=fmt.format(new Date(session.startMs+span*i/4));
