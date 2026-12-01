@@ -35,7 +35,7 @@ A lower level never proves a higher one.
 ### Android build / artifact
 - Verify package ID, version code/name and app label.
 - Verify APK signature.
-- Verify arm64-v8a and x86_64 native library packaging.
+- Verify arm64-v8a native library packaging for the supported Honor handset target.
 - Verify no INTERNET permission.
 - Verify Android foreground microphone service declaration.
 - Verify app icon and notification assets.
