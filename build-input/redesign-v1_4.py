@@ -16,6 +16,7 @@ def copy_tree(source,target):
 
 copy_tree(SRC/"app/src/main/java",APP/"src/main/java")
 copy_tree(SRC/"app/src/main/cpp",APP/"src/main/cpp")
+copy_tree(SRC/"tests",ROOT/"tests")
 
 def replace_method(source,signature,next_signature,replacement):
     start=source.index(signature);end=source.index(next_signature,start)
@@ -327,6 +328,17 @@ s=s.replace('''    @Override protected void onDestroy() { handler.removeCallback
     }
 ''',1)
 main.write_text(s,encoding="utf-8")
+
+# Extend the pure-Java regression suite with session timeline and timestamp checks.
+test_core=ROOT/"test-core.sh"
+tc=test_core.read_text(encoding="utf-8")
+tc=tc.replace('''  "$ROOT/app/src/main/java/com/xucheng/anmian/WaveFileWriter.java" \\
+  "$ROOT/tests/CoreLogicTest.java"''','''  "$ROOT/app/src/main/java/com/xucheng/anmian/WaveFileWriter.java" \\
+  "$ROOT/app/src/main/java/com/xucheng/anmian/SessionData.java" \\
+  "$ROOT/tests/CoreLogicTest.java" \\
+  "$ROOT/tests/SessionDataTest.java"''')
+tc=tc.replace('java -cp "$OUT" com.xucheng.anmian.CoreLogicTest','java -cp "$OUT" com.xucheng.anmian.CoreLogicTest\njava -cp "$OUT" com.xucheng.anmian.SessionDataTest')
+test_core.write_text(tc,encoding="utf-8")
 
 # MonitorService: one monotonic clock drives all sample/event times and persisted session bounds.
 service=APP/"src/main/java/com/xucheng/anmian/MonitorService.java"
