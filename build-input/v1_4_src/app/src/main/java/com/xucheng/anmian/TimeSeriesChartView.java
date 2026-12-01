@@ -8,6 +8,7 @@ import android.view.View;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 
 /** Full-session sound curve. X positions are proportional to real session timestamps, not sample indexes. */
 public final class TimeSeriesChartView extends View {
@@ -36,7 +37,7 @@ public final class TimeSeriesChartView extends View {
         }
         p.setColor(0xFF9CC5A7);p.setStrokeWidth(d(2));p.setStyle(Paint.Style.STROKE);c.drawPath(average,p);p.setStyle(Paint.Style.FILL);
         p.setTextSize(d(10));p.setColor(0xFF9EAEA3);
-        SimpleDateFormat fmt=new SimpleDateFormat("HH:mm",Locale.getDefault());
+        SimpleDateFormat fmt=new SimpleDateFormat("HH:mm",Locale.getDefault());fmt.setTimeZone(TimeZone.getTimeZone(session.timeZoneId));
         long span=Math.max(1,session.endMs-session.startMs);
         for(int i=0;i<5;i++){
             long t=session.startMs+(span*i/4);String label=fmt.format(new Date(t));
