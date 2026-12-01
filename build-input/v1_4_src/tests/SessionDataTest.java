@@ -15,7 +15,7 @@ public final class SessionDataTest {
         write(new File(root,"metrics.csv"),
                 "epoch_ms,dbfs,peak_dbfs,zero_crossing_rate,low_band_ratio,clipped,signal_quality\n"+
                 (start+1000)+",-48,-30,0.1,0.4,false,OK\n"+
-                (start+60*60*1000),",-42,-25,0.1,0.4,false,OK\n"+
+                +(start+60*60*1000)+",-42,-25,0.1,0.4,false,OK\n"+
                 (end-1000)+",-51,-31,0.1,0.4,false,OK\n");
         write(new File(root,"events.csv"),
                 "event_no,types,event_start_epoch_ms,trigger_epoch_ms,recovery_epoch_ms,event_duration_seconds,pre_roll_seconds,post_roll_seconds,clip_file,complete\n"+
