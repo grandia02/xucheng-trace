@@ -76,7 +76,7 @@ jobs:
           grep -F "setOnApplyWindowInsetsListener" app/src/main/java/com/xucheng/anmian/MainActivity.java
           grep -F "NavIconView" app/src/main/java/com/xucheng/anmian/MainActivity.java
           grep -F "setBreakStrategy" app/src/main/java/com/xucheng/anmian/MainActivity.java
-          grep -F "new TimeSeriesChartView" app/src/main/java/com/xucheng/anmian/MainActivity.java
+          grep -F "new NightOverviewView" app/src/main/java/com/xucheng/anmian/MainActivity.java
           grep -F "ClipPlayerDialog.show" app/src/main/java/com/xucheng/anmian/MainActivity.java
           grep -F "Mp3Exporter.exportWav" app/src/main/java/com/xucheng/anmian/MainActivity.java
           grep -F "setVisibility(Notification.VISIBILITY_PUBLIC)" app/src/main/java/com/xucheng/anmian/MonitorService.java
