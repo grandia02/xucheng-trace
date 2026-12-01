@@ -69,6 +69,8 @@ strings.write_text(ss,encoding="utf-8")
 # MainActivity imports and state.
 main=APP/"src/main/java/com/xucheng/anmian/MainActivity.java"
 s=main.read_text(encoding="utf-8")
+if 'import android.provider.DocumentsContract;' not in s:
+    s=s.replace('import android.net.Uri;', 'import android.net.Uri;\\nimport android.provider.DocumentsContract;',1)
 s=s.replace('import android.widget.TextView;\n','import android.widget.TextView;\nimport android.widget.ProgressBar;\n',1)
 s=s.replace('import java.util.Locale;\n','import java.util.Locale;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.atomic.AtomicBoolean;\nimport java.util.Calendar;\nimport java.util.TimeZone;\n',1)
 s=s.replace('private static final int REQUEST_EXPORT = 120;','private static final int REQUEST_EXPORT = 120;\n    private static final int REQUEST_EXPORT_MP3 = 121;',1)
