@@ -324,7 +324,7 @@ jobs:
                               File[] dirs=session==null?getFilesDir().listFiles(f->f.isDirectory()&&f.getName().startsWith("night-")):new File[]{session};
                               if(dirs!=null)for(File dir:dirs)for(File file:AudioArchive.files(dir)){
                                   String name=file.getName();runOnUiThread(()->progress.setMessage("正在处理："+name));
-                                  try{if(compress)saved+=AudioArchive.compress(file);else{long n=file.length();if(!file.delete())throw new IOException("删除失败");saved+=n;}done++;}catch(Exception e){errors++;}
+                                  try{if(compress)saved+=AudioArchive.compress(file);else{long n=file.length();if(!file.delete())throw new java.io.IOException("删除失败");saved+=n;}done++;}catch(Exception e){errors++;}
                               }
                           }finally{
                               AudioArchive.busy=false;final long total=saved;final int n=done,bad=errors;
