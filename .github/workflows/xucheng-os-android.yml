@@ -39,16 +39,23 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: true
-          packages: "platform-tools"
-
-      - name: Install pinned Android SDK packages
+      # GitHub-hosted Ubuntu runners already include Android command-line tools.
+      # Do not use android-actions/setup-android here: its legacy "tools" package
+      # request fails because that package has been removed from Google's SDK repo.
+      - name: Configure preinstalled Android SDK
         run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -d "$SDK_ROOT"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          test -x "$SDK_ROOT/build-tools/35.0.0/apksigner"
+          test -x "$SDK_ROOT/build-tools/35.0.0/aapt"
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -62,8 +69,9 @@ jobs:
           node tests/crypto.test.mjs
           node tests/migration.test.mjs
           node tests/handover.test.mjs
+          node tests/capture.test.mjs
 
-      - name: Build debug APK
+      - name: Build debug APK 0.3.0
         working-directory: xucheng-android
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
@@ -74,12 +82,13 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee app-badging.txt
+          grep -q "versionName='0.3.0'" app-badging.txt
           sha256sum "$APK" | tee SHA256SUMS.txt
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: XUCHENG-OS-0.2.2-Android-debug
+          name: XUCHENG-OS-0.3.0-Android-debug
           path: |
             xucheng-android/app/build/outputs/apk/debug/app-debug.apk
             xucheng-android/SHA256SUMS.txt
