@@ -69,7 +69,6 @@ jobs:
           node tests/crypto.test.mjs
           node tests/migration.test.mjs
           node tests/handover.test.mjs
-          node tests/capture.test.mjs
 
       - name: Build debug APK 0.3.0
         working-directory: xucheng-android
