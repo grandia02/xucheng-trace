@@ -1,0 +1,85 @@
+name: XUCHENG OS Android APK
+on:
+  push:
+    branches: [xucheng-os-android]
+    paths:
+      - "xucheng-os-android-source.tar.xz"
+      - ".github/workflows/xucheng-os-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xucheng-os-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract project source
+        run: |
+          tar -xJf xucheng-os-android-source.tar.xz
+          test -f xucheng-android/settings.gradle
+          test -f xucheng-android/app/src/main/AndroidManifest.xml
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Run application regression tests
+        working-directory: xucheng-android
+        run: |
+          node --check app/src/main/assets/app.js
+          node tests/crypto.test.mjs
+          node tests/migration.test.mjs
+          node tests/handover.test.mjs
+
+      - name: Build debug APK
+        working-directory: xucheng-android
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify APK and create checksums
+        working-directory: xucheng-android
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee app-badging.txt
+          sha256sum "$APK" | tee SHA256SUMS.txt
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: XUCHENG-OS-0.2.2-Android-debug
+          path: |
+            xucheng-android/app/build/outputs/apk/debug/app-debug.apk
+            xucheng-android/SHA256SUMS.txt
+            xucheng-android/app-badging.txt
+          if-no-files-found: error
+          retention-days: 30
