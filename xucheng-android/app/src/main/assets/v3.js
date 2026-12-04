@@ -146,4 +146,61 @@
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); showSearch(); }
   });
   if ($('#dockDomains')) $('#dockDomains').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+
+  // 3.0 Calendar and lightweight personal/family asset register.
+  let calendarCursor = new Date(); calendarCursor.setDate(1);
+  let calendarSelected = new Date().toISOString().slice(0,10);
+  const money = n => new Intl.NumberFormat('zh-CN',{style:'currency',currency:'CNY',maximumFractionDigits:2}).format(Number(n)||0);
+  const dateKey = (y,m,d) => String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  function calendarMonthEvents(y,m){ return Core.calendarEvents(vault,spaceId(),y,m); }
+  window.calendarView = function(){
+    const y=calendarCursor.getFullYear(),m=calendarCursor.getMonth()+1;
+    const first=new Date(y,m-1,1),offset=(first.getDay()+6)%7,days=new Date(y,m,0).getDate();
+    const events=calendarMonthEvents(y,m),byDate={};events.forEach(e=>(byDate[e.date]||(byDate[e.date]=[])).push(e));
+    const cells=[];for(let i=0;i<offset;i++)cells.push('<div class="x3-cal-cell is-blank"></div>');
+    for(let d=1;d<=days;d++){const key=dateKey(y,m,d),list=byDate[key]||[];cells.push('<button class="x3-cal-cell '+(key===calendarSelected?'is-selected ':'')+(key===new Date().toISOString().slice(0,10)?'is-today':'')+'" data-cal-day="'+key+'"><span class="x3-cal-day">'+d+'</span><span class="x3-cal-dots">'+list.slice(0,3).map(e=>'<i class="kind-'+esc(e.kind)+'"></i>').join('')+'</span><small>'+list.length+' 项</small></button>');}
+    const selected=(byDate[calendarSelected]||[]).map(e=>'<button class="x3-cal-event" data-cal-kind="'+esc(e.kind)+'" data-id="'+esc(e.id)+'"><span class="x3-cal-event-dot kind-'+esc(e.kind)+'"></span><span class="x3-cal-event-copy"><b>'+esc(e.title)+'</b><small>'+esc(({record:'任务 / 日程',legacy:'人生交接',asset:'资产复核'}[e.kind]||'事项'))+'</small></span><i>›</i></button>').join('');
+    return '<div class="view-header"><div><p class="eyebrow">PERSONAL CALENDAR</p><h1>生活日历</h1><p>把任务、事件、交接日期和资产复核放在同一条时间线上。</p></div><button class="primary" data-action="quick">＋ 添加事项</button></div><section class="panel x3-calendar-panel"><div class="x3-cal-toolbar"><button class="secondary" data-cal-nav="-1" aria-label="上个月">‹</button><h2>'+y+'年 '+m+'月</h2><button class="secondary" data-cal-nav="1" aria-label="下个月">›</button><button class="text-link" data-cal-today>今天</button></div><div class="x3-cal-weekdays">'+['一','二','三','四','五','六','日'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="x3-cal-grid">'+cells.join('')+'</div><div class="x3-cal-legend"><span><i class="kind-record"></i>日程/待办</span><span><i class="kind-legacy"></i>交接日期</span><span><i class="kind-asset"></i>资产复核</span></div></section><section class="x3-section"><div class="x3-section-head"><div><h2>'+esc(calendarSelected)+'</h2><p>选中日期的安排</p></div><span class="pill">'+(byDate[calendarSelected]||[]).length+' 项</span></div>'+(selected||'<div class="panel x3-empty">这一天没有安排。可以安心留白。</div>')+'</section>';
+  };
+  function activeAssets(){return (vault.assets||[]).filter(x=>(x.spaceId||'personal')===spaceId()&&!x.deletedAt);}
+  function openAssetDialog(id){
+    let d=document.getElementById('x3AssetDialog');
+    if(!d){d=document.createElement('dialog');d.id='x3AssetDialog';d.className='modal x3-asset-dialog';d.innerHTML='<form id="x3AssetForm"><div class="modal-head"><div><p class="eyebrow">PERSONAL & FAMILY ASSETS</p><h2 id="x3AssetTitle">新增资产</h2></div><button type="button" class="icon-btn" data-x3-close>×</button></div><input id="x3AssetId" type="hidden"><div class="form-grid"><label>类别<select id="x3AssetKind"><option value="asset">资产</option><option value="liability">负债</option></select></label><label>归属<select id="x3AssetOwnerType"><option value="personal">个人</option><option value="family">家庭</option><option value="member">家庭成员</option></select></label></div><label>名称<input id="x3AssetName" maxlength="100" required placeholder="例如：自住房、银行存款、汽车贷款"></label><div class="form-grid"><label>资产分类<select id="x3AssetCategory"><option value="cash">现金与存款</option><option value="investment">投资理财</option><option value="property">房产</option><option value="vehicle">车辆</option><option value="business">经营性资产</option><option value="insurance">保险现金价值</option><option value="loan">借出款项</option><option value="debt">贷款与债务</option><option value="other">其他</option></select></label><label>持有人 / 责任人<input id="x3AssetOwner" maxlength="60" placeholder="可选"></label></div><div class="form-grid"><label>当前估值（人民币）<input id="x3AssetValue" type="number" min="0" step="0.01" required placeholder="0.00"></label><label>估值日期<input id="x3AssetDate" type="date"></label></div><div class="form-grid"><label>机构 / 存放位置<input id="x3AssetInstitution" maxlength="100" placeholder="银行、房产地址或平台"></label><label>下次复核日期<input id="x3AssetReview" type="date"></label></div><label>说明<textarea id="x3AssetNotes" rows="3" maxlength="1200" placeholder="权属、用途、限制、相关凭证位置"></textarea></label><p class="tiny muted">仅记录资产线索与估值，不连接银行账户，不代表实时市值或法律权属证明。</p><div class="modal-actions"><button type="button" class="secondary" data-x3-close>取消</button><button type="submit" class="primary">保存</button></div></form>';document.body.appendChild(d);}
+    const x=activeAssets().find(a=>a.id===id);
+    $('#x3AssetTitle').textContent=x?'编辑资产':'新增资产';$('#x3AssetId').value=x?.id||'';$('#x3AssetKind').value=x?.kind||'asset';$('#x3AssetOwnerType').value=x?.ownerType||'personal';$('#x3AssetName').value=x?.name||'';$('#x3AssetCategory').value=x?.category||'other';$('#x3AssetOwner').value=x?.ownerName||'';$('#x3AssetValue').value=x?.currentValue??'';$('#x3AssetDate').value=x?.valuationDate||new Date().toISOString().slice(0,10);$('#x3AssetInstitution').value=x?.institution||'';$('#x3AssetReview').value=x?.nextReviewDate||'';$('#x3AssetNotes').value=x?.notes||'';
+    if(!d.open)d.showModal();
+  }
+  window.assetsView=function(){
+    const list=activeAssets(),assets=list.filter(x=>x.kind!=='liability'),debts=list.filter(x=>x.kind==='liability');
+    const total=a=>a.reduce((s,x)=>s+Number(x.currentValue||0),0),a=total(assets),l=total(debts);
+    const rows=list.slice().sort((x,y)=>String(x.name).localeCompare(String(y.name))).map(x=>'<article class="x3-asset-row"><div class="x3-asset-symbol">'+(x.kind==='liability'?'−':'＋')+'</div><div class="x3-asset-copy"><b>'+esc(x.name)+'</b><small>'+esc(({personal:'个人',family:'家庭',member:x.ownerName||'家庭成员'}[x.ownerType]||'个人'))+' · '+esc(x.category||'其他')+(x.institution?' · '+esc(x.institution):'')+'</small><small>'+esc(x.valuationDate||'估值日期未记录')+(x.nextReviewDate?' · 下次复核 '+esc(x.nextReviewDate):'')+'</small></div><div class="x3-asset-value">'+money(x.currentValue)+'</div><button class="icon-btn" data-asset-edit="'+esc(x.id)+'" aria-label="编辑">⋯</button></article>').join('');
+    return '<div class="view-header"><div><p class="eyebrow">PERSONAL & FAMILY BALANCE SHEET</p><h1>个人与家庭资产</h1><p>轻量盘点资产、负债、权属和重要复核日期，不需要逐笔维护复杂账本。</p></div><button class="primary" data-asset-add>＋ 新增资产</button></div><div class="x3-asset-summary"><div><small>资产估值</small><b>'+money(a)+'</b></div><div><small>负债余额</small><b>'+money(l)+'</b></div><div><small>净资产估算</small><b>'+money(a-l)+'</b></div></div><div class="x3-asset-toolbar"><span class="pill">'+assets.length+' 项资产</span><span class="pill">'+debts.length+' 项负债</span><button class="secondary" data-asset-add>＋ 添加</button></div><section class="panel x3-asset-list">'+(rows||'<div class="x3-empty">还没有资产资料。先记录最重要的账户、房产、车辆或负债即可。</div>')+'</section><p class="tiny muted">估值由你手动确认；净资产为当前已录入项目的估算值，不包含未登记资产、税费或潜在处置成本。</p>';
+  };
+  document.addEventListener('click',function(e){
+    const close=e.target.closest('[data-x3-close]');if(close){const d=close.closest('dialog');if(d?.open)d.close();e.preventDefault();return;}
+    const cal=e.target.closest('[data-cal-day]');if(cal){calendarSelected=cal.dataset.calDay;window.render();return;}
+    const nav=e.target.closest('[data-cal-nav]');if(nav){calendarCursor.setMonth(calendarCursor.getMonth()+Number(nav.dataset.calNav));window.render();return;}
+    if(e.target.closest('[data-cal-today]')){calendarCursor=new Date();calendarCursor.setDate(1);calendarSelected=new Date().toISOString().slice(0,10);window.render();return;}
+    const assetAdd=e.target.closest('[data-asset-add]');if(assetAdd){openAssetDialog();return;}
+    const assetEdit=e.target.closest('[data-asset-edit]');if(assetEdit){openAssetDialog(assetEdit.dataset.assetEdit);return;}
+    const ev=e.target.closest('[data-cal-kind]');if(ev){const kind=ev.dataset.calKind,id=ev.dataset.id;if(kind==='record'){window.setView('records');setTimeout(()=>openX2Action('record-open',id),0);}else if(kind==='legacy'){window.setView('legacy');setTimeout(()=>openX2Action('legacy-open',id),0);}else if(kind==='asset'){window.setView('assets');setTimeout(()=>openAssetDialog(id),0);}return;}
+  },true);
+  document.addEventListener('submit',async function(e){
+    if(e.target.id!=='x3AssetForm')return;e.preventDefault();e.stopImmediatePropagation();
+    const id=$('#x3AssetId').value,old=activeAssets().find(x=>x.id===id),value=Number($('#x3AssetValue').value);
+    if(!Number.isFinite(value)||value<0){window.toast('请输入有效估值');return;}
+    const item={id:id||('asset-'+(crypto.randomUUID?.()||Date.now())),spaceId:spaceId(),kind:$('#x3AssetKind').value,ownerType:$('#x3AssetOwnerType').value,ownerName:$('#x3AssetOwner').value.trim(),name:$('#x3AssetName').value.trim(),category:$('#x3AssetCategory').value,currentValue:value,currency:'CNY',valuationDate:$('#x3AssetDate').value,institution:$('#x3AssetInstitution').value.trim(),nextReviewDate:$('#x3AssetReview').value,notes:$('#x3AssetNotes').value.trim(),createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),valuationHistory:old?.valuationHistory||[]};
+    if(old&&Number(old.currentValue)!==value)item.valuationHistory.push({value:Number(old.currentValue||0),date:old.valuationDate||old.updatedAt||old.createdAt});
+    if(!old)item.valuationHistory.push({value,date:item.valuationDate});
+    vault.assets=vault.assets||[];if(old)Object.assign(old,item);else vault.assets.unshift(item);
+    await window.persist();$('#x3AssetDialog').close();window.render();window.toast(old?'资产资料已更新':'资产资料已保存');
+  });
+  document.addEventListener('cancel',function(e){if(e.target?.id==='legacyDialog'){window.__xuchengLegacyEditingId=null;}},true);
+  document.addEventListener('click',function(e){
+    const legacyClose=e.target.closest('[data-action="legacy-close"]');
+    if(legacyClose){const d=document.getElementById('legacyDialog');if(d?.open)d.close();e.preventDefault();e.stopImmediatePropagation();}
+    if(e.target instanceof HTMLDialogElement&&e.target.open&&e.target.id!=='x3SearchDialog'&&e.target.id!=='x3AssetDialog'&&e.target.id!=='legacyDialog'){if(e.target===e.target.ownerDocument.activeElement)return;}
+    if(e.target instanceof HTMLDialogElement&&e.target.id==='legacyDialog'&&e.target.open)e.target.close();
+  },true);
+
 })();
