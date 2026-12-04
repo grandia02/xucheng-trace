@@ -106,14 +106,14 @@ jobs:
           grep -q "versionCode='200100'" delivery/app-badging.txt
           grep -q "name='com.xucheng.os'" delivery/app-badging.txt
           for asset in app.js v2.js v2.css classifier.js index.html sw.js sherpa-zh/encoder.onnx sherpa-zh/decoder.onnx sherpa-zh/joiner.onnx sherpa-zh/tokens.txt; do
-            unzip -p "$APK" "assets/$asset" > "/tmp/$asset"
-            cmp "/tmp/$asset" "xucheng-android/app/src/main/assets/$asset"
+            unzip -p "$APK" "assets/$asset" > "/tmp/$(basename "$asset")"
+            cmp "/tmp/$(basename "$asset")" "xucheng-android/app/src/main/assets/$asset"
           done
           cp "$APK" delivery/XUCHENG-OS-2.0.1-debug.apk
-          (cd delivery && sha256sum XUCHENG-OS-2.0.0-debug.apk > SHA256SUMS.txt)
+          (cd delivery && sha256sum XUCHENG-OS-2.0.1-debug.apk > SHA256SUMS.txt)
           cat delivery/SHA256SUMS.txt
           head -1 delivery/app-badging.txt
-          ls -lh delivery/XUCHENG-OS-2.0.0-debug.apk
+          ls -lh delivery/XUCHENG-OS-2.0.1-debug.apk
           zip -qr delivery/XUCHENG-OS-2.0.1-source.zip xucheng-android -x '*/build/*' '*/.gradle/*'
       - uses: actions/upload-artifact@v4
         with:
