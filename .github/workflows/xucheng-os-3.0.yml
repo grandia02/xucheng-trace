@@ -116,6 +116,11 @@ jobs:
           test -s "$APK"
           mkdir -p delivery
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee delivery/signature.txt
+          KEY_SHA="$(keytool -list -v -storetype JKS -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk '/SHA256:/{print $2; exit}' | tr -d ':')"
+          APK_SHA="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' delivery/signature.txt | tr -d '[:space:]')"
+          test -n "$KEY_SHA" && test -n "$APK_SHA"
+          test "${KEY_SHA,,}" = "${APK_SHA,,}"
+          echo "Stable signing key matches APK certificate: $APK_SHA"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > delivery/app-badging.txt
           grep -q "versionName='3.0.0'" delivery/app-badging.txt
           grep -q "versionCode='300000'" delivery/app-badging.txt
