@@ -32,29 +32,26 @@
   };
 
   window.homeView = function () {
-    const list = items(), ps = projects(), docs = documents();
-    const summary = Core.summarize(list, ps, docs);
-    const tasks = list.filter(x => (x.type === 'task' || x.type === 'reminder') && !x.done).sort((a, b) => String(a.dueAt || a.date || '9999').localeCompare(String(b.dueAt || b.date || '9999')));
-    const pending = list.filter(x => x.triageStatus === 'pending');
-    const recent = list.slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 6);
-    const dateText = new Date().toLocaleDateString('zh-CN', { weekday: 'long', month: 'long', day: 'numeric' });
-    const taskRows = tasks.slice(0, 3).map(x =>
-      '<button class="x3-focus-row" data-x2-action="record-open" data-id="' + esc(x.id) + '"><span class="x3-focus-mark"></span><span><b>' + esc(window.itemLabel(x)) + '</b><small>' + esc(window.domainName(x.domain)) + ' · ' + esc(x.date || '未设日期') + '</small></span><i>›</i></button>'
-    ).join('');
-    const projectRows = ps.filter(p => p.status !== 'completed').slice(0, 3).map(p => {
-      const count = list.filter(x => x.projectId === p.id).length;
-      return '<button class="x3-project-row" data-x2-action="project-open" data-id="' + esc(p.id) + '"><span><b>' + esc(p.name) + '</b><small>' + esc(p.goal || p.description || '项目尚未设置目标') + '</small></span><em>' + count + ' 条记录</em><i>›</i></button>';
-    }).join('');
-    return '<div class="x3-home"><header class="x3-welcome"><div><p class="eyebrow">XUCHENG · PERSONAL LIFE OS</p><h1>生活有序，从容开始。</h1><p>先记录，再整理；先关注重要的事，其余慢慢来。</p></div><time>' + esc(dateText) + '</time></header>' +
-      '<section class="x3-overview"><div class="x3-overview-copy"><span class="x3-overline">TODAY OVERVIEW</span><h2>今天的生活概览</h2><p>以下内容来自当前空间的实际记录，不生成虚构评分。</p><div class="x3-overview-actions"><button class="primary" data-action="quick">＋ 快速记录</button><button class="secondary" data-view="calendar">生活日历</button></div></div>' +
-      '<div class="x3-overview-metrics"><button data-view="inbox"><b>' + summary.pending + '</b><small>待整理</small></button><button data-view="inbox"><b>' + summary.openTasks + '</b><small>待办与提醒</small></button><button data-view="projects"><b>' + summary.activeProjects + '</b><small>进行中项目</small></button><button data-view="documents"><b>' + summary.documents + '</b><small>资料文件</small></button></div></section>' +
-      '<div class="x3-two-col"><section class="panel x3-panel"><div class="x3-section-head"><div><h2>今天值得留意</h2><p>按日期排列的未完成事项</p></div><button class="text-link" data-view="inbox">全部 →</button></div>' +
-      (taskRows || '<div class="x3-empty">当前没有待处理事项。给自己留一点余地。</div>') + '</section><section class="panel x3-panel"><div class="x3-section-head"><div><h2>正在推进</h2><p>由项目承载的长期目标</p></div><button class="text-link" data-view="projects">全部 →</button></div>' +
-      (projectRows || '<div class="x3-empty">还没有进行中的项目。可以从一个具体目标开始。</div>') + '</section></div>' +
-      (pending.length ? '<section class="x3-inbox-hint"><div><b>有 ' + pending.length + ' 条记录等待整理</b><small>不必在输入时完成分类，稍后在收件箱确认即可。</small></div><button class="secondary" data-view="inbox">去整理 →</button></section>' : '') +
-      '<section class="x3-section"><div class="x3-section-head"><div><h2>生活领域</h2><p>七个领域共享同一套记录、项目和文件体系</p></div></div><div class="x3-domains">' + Object.keys(domains).filter(k=>window.XuchengV31?.enabled(k)!==false).map(window.cardDomain).join('') + '</div></section>' +
-      '<section class="x3-section"><div class="x3-section-head"><div><h2>最近记录</h2><p>所有信息可从原始记录继续追溯</p></div><button class="text-link" data-view="records">全部记录 →</button></div>' +
-      (recent.length ? window.timelineMarkup(recent) : '<div class="panel x3-empty">还没有记录。点击底部中央的“记录”即可开始。</div>') + '</section></div>';
+    const list=items(),ps=projects(),docs=documents(),day=window.XuchengV31Core?.day(new Date())||new Date().toLocaleDateString('sv-SE');
+    const pending=list.filter(x=>x.triageStatus==='pending');
+    const tasks=list.filter(x=>['task','reminder'].includes(x.type)&&!x.done).sort((a,b)=>String(a.dueAt||'9999').localeCompare(String(b.dueAt||'9999')));
+    const focus=tasks.filter(x=>!x.dueAt||String(x.dueAt).slice(0,10)<=day),future=tasks.filter(x=>x.dueAt&&String(x.dueAt).slice(0,10)>day);
+    const active=ps.filter(p=>p.status!=='completed'&&p.status!=='paused');
+    const date=new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
+    const labels={body:'健康',money:'财务',legacy:'交接',homeflow:'家庭',skill:'技能',mind:'知识',relation:'关系'};
+    const metric=(n,label,view)=>'<button data-view="'+view+'"><b>'+n+'</b><small>'+label+'</small></button>';
+    const heading=(name,view)=>'<div class="x312-section-head"><h2>'+name+'</h2><button class="text-link" data-view="'+view+'">全部 ›</button></div>';
+    const taskRows=focus.slice(0,4).map(x=>'<div class="x312-task"><button class="x312-check" data-action="toggle" data-id="'+esc(x.id)+'" aria-label="办理任务">○</button><button class="x312-row-main" data-x2-action="record-open" data-id="'+esc(x.id)+'"><b>'+esc(window.itemLabel(x))+'</b><small>'+esc(labels[x.domain]||'生活')+' · '+esc(x.dueAt?String(x.dueAt).slice(0,10)<day?'已逾期 '+String(x.dueAt).slice(0,10):'今日到期':'未设期限')+'</small></button></div>').join('');
+    const projectRows=active.slice(0,3).map(p=>{const t=list.filter(x=>x.projectId===p.id&&['task','reminder'].includes(x.type));return '<button class="x312-row-main x312-project" data-x2-action="project-open" data-id="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><small>'+t.filter(x=>!x.done).length+' 项待办'+(p.goal?' · '+esc(p.goal):'')+'</small><span aria-hidden="true">›</span></button>'}).join('');
+    const domainsHtml=Object.keys(domains).filter(k=>window.XuchengV31?.enabled(k)!==false).map(k=>'<button data-view="'+k+'"><span>'+esc(domains[k].icon)+'</span><b>'+labels[k]+'</b></button>').join('');
+    const recent=list.slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,4);
+    return '<div class="x312-home"><header class="x312-home-title"><div><small>'+esc(date)+'</small><h1>今日</h1></div><button class="secondary" data-view="calendar">日历 ›</button></header>'+
+      '<div class="x312-metrics">'+metric(pending.length,'待整理','inbox')+metric(tasks.length,'待办','inbox')+metric(active.length,'项目','projects')+metric(docs.length,'文件','documents')+'</div>'+
+      '<section class="x312-surface">'+heading('今日关注','inbox')+(taskRows||'<p class="x312-empty">今天没有必须处理的待办。</p>')+(future.length?'<button class="x312-future" data-view="calendar">另有 '+future.length+' 项未来安排 ›</button>':'')+'</section>'+
+      '<section class="x312-surface">'+heading('正在推进','projects')+(projectRows||'<button class="x312-future" data-view="projects">管理你的项目 ›</button>')+'</section>'+
+      '<section class="x312-surface"><div class="x312-section-head"><h2>生活领域</h2><button class="text-link" data-view="modules">管理 ›</button></div><div class="x312-domain-grid">'+domainsHtml+'</div></section>'+
+      '<div class="x312-tools"><button data-view="assets">资产</button><button data-view="records">记录</button><button data-view="passwords">密码</button><button data-view="analytics">统计</button><button data-view="settings">设置</button></div>'+
+      '<section class="x312-surface">'+heading('最近记录','records')+(recent.map(x=>'<button class="x312-row-main x312-recent" data-x2-action="record-open" data-id="'+esc(x.id)+'"><b>'+esc(window.itemLabel(x))+'</b><small>'+esc(x.date||'')+' · '+esc(labels[x.domain]||'生活')+'</small></button>').join('')||'<p class="x312-empty">点击底部记录，开始随手记。</p>')+'</section></div>';
   };
 
   window.inboxView = function () {
