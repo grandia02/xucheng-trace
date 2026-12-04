@@ -21,7 +21,7 @@
 - 更新离线缓存版本，确保 3.0 脚本正确加载。
 
 ## 兼容性
-- 保持 applicationId 与 2.x 一致。
+- 使用独立 applicationId `com.xucheng.os3`，与 2.0.1 并行安装，避免签名不一致导致覆盖安装失败。
 - 保持 AES-256-GCM 加密 envelope 兼容。
 - 结构化数据 schema 从 version 5 升级到 version 6。
 
