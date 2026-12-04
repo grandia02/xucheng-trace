@@ -1,7 +1,7 @@
 # 序程 XUCHENG OS 2.0 — 产品重构方案（PRD + 架构设计）
 
 > 状态：设计基线，尚未修改 1.0.0 稳定分支代码  
-> 基线：\`xucheng-os-android\` / 1.0.0 / schema v4  
+> 基线：`xucheng-os-android` / 1.0.0 / schema v4  
 > 目标版本：2.0.0 / schema v5  
 > 产品定位：本地优先、可持续成长、以项目和生活对象为中心的个人生活与成长操作系统
 
@@ -25,21 +25,21 @@
 
 ## 1. 现有 1.0 源码审计：已确认的问题
 
-审计范围：\`app/src/main/assets/app.js\`、\`index.html\`、\`styles.css\`、\`MainActivity.java\`、\`app/build.gradle\`。
+审计范围：`app/src/main/assets/app.js`、`index.html`、`styles.css`、`MainActivity.java`、`app/build.gradle`。
 
 | 问题 | 当前实现事实 | 产品后果 |
 |---|---|---|
 | 首页不可穿透 | “今天值得留意”列表项没有记录 ID/打开动作；“全部记录”等统计卡没有 drill-down 行为 | 数字和事项只能看，不能追溯来源 |
 | 记录不可编辑 | 当前记录行提供办结/删除，没有通用编辑入口；交接卡片也没有完整编辑入口 | 录错后只能删掉重建，无法维护长期资料 |
-| 语音依赖外部服务 | Android 使用 \`RecognizerIntent.ACTION_RECOGNIZE_SPEECH\`；\`EXTRA_PREFER_OFFLINE\` 只是偏好，不保证调用本地识别，更不保证不调用 Google | 中国大陆网络环境下不可用或不稳定 |
+| 语音依赖外部服务 | Android 使用 `RecognizerIntent.ACTION_RECOGNIZE_SPEECH`；`EXTRA_PREFER_OFFLINE` 只是偏好，不保证调用本地识别，更不保证不调用 Google | 中国大陆网络环境下不可用或不稳定 |
 | 分类不可靠 | 新版规则已能返回多个领域，但依赖关键词正则；领域规则重叠、句子不拆分、证据和置信度不足 | 一句话多件事时容易归错；标签不够细致 |
-| 主题没有完整实现 | JS 调用 \`applyTheme()\`，但当前 app.js 没有该函数定义；CSS 有 \`body.dark\` 样式，却没有完整主题应用逻辑 | 深色/系统主题入口没有可靠实现 |
-| 没有项目层 | 数据模型主要是 \`items\`、\`legacyRecords\`、\`spaces\` | 学习十项技能、长期健康计划或研究主题只能挤在一条记录流里 |
+| 主题没有完整实现 | JS 调用 `applyTheme()`，但当前 app.js 没有该函数定义；CSS 有 `body.dark` 样式，却没有完整主题应用逻辑 | 深色/系统主题入口没有可靠实现 |
+| 没有项目层 | 数据模型主要是 `items`、`legacyRecords`、`spaces` | 学习十项技能、长期健康计划或研究主题只能挤在一条记录流里 |
 | 没有文件树 | 没有项目分组、项目、目录/章节、里程碑等对象 | 无法按长期目标组织材料和行动 |
 | 没有多媒体对象 | 记录模型没有 attachment/media 对象；存储以整个加密 JSON vault 为中心 | 图片、录音、视频、PDF 等无法作为一等资料管理 |
 | 代码组织不利于迭代 | app.js 保留早期版本与 1.0 重复函数、重复事件委托，业务逻辑和 UI 绑定在一起 | 容易出现“界面显示了但没有行为”的问题，回归风险高 |
 
-补充说明：1.0 的数据结构已经有 \`domains[]\` 和 \`tags[]\`，本地规则也有多领域匹配的初步实现；问题不是完全没有多标签，而是分类规则过于浅层，无法稳定理解多意图、多对象和上下文，不能把“出现一个关键词”当作可靠分类。
+补充说明：1.0 的数据结构已经有 `domains[]` 和 `tags[]`，本地规则也有多领域匹配的初步实现；问题不是完全没有多标签，而是分类规则过于浅层，无法稳定理解多意图、多对象和上下文，不能把“出现一个关键词”当作可靠分类。
 
 ## 2. 2.0 产品原则与边界
 
@@ -88,7 +88,7 @@
 
 ### 3.2 通用层级
 
-\`\`\`text
+```text
 生活空间（个人 / 家庭 / 自定义）
   └── 领域（一个或多个）
        └── 项目组（可嵌套）
@@ -102,13 +102,13 @@
                  ├── 资料 / 参考来源
                  ├── 图片 / 音频 / 视频 / 文件
                  └── 成果与评估
-\`\`\`
+```
 
 目录树与关系图并存：目录负责组织；关系负责表达“相关、引用、来源、依赖、由此产生”等非层级关系。
 
 ## 4. 核心对象模型（schema v5）
 
-不再把一切压成一条 \`items[]\` 文本记录。建议采用明确类型、统一 ID 和可组合关系的领域模型。
+不再把一切压成一条 `items[]` 文本记录。建议采用明确类型、统一 ID 和可组合关系的领域模型。
 
 ### 4.1 对象类型
 
@@ -131,17 +131,17 @@
 
 所有可管理对象至少具备：
 
-- \`id\`：稳定 UUID。
-- \`spaceId\`：所属空间。
-- \`type\`：对象类型。
-- \`title\` / \`summary\`：可检索标题和摘要。
-- \`domainIds[]\`：一个或多个领域。
-- \`projectId\`、\`nodeId\`：可选项目与目录归属。
-- \`tags[]\`：用户标签与系统标签分开保存。
-- \`status\`、\`priority\`、\`startAt\`、\`dueAt\`。
-- \`createdAt\`、\`updatedAt\`、\`revision\`、\`deletedAt\`。
-- \`contentBlocks[]\`：文本及多媒体内容块。
-- \`attachmentIds[]\`、\`relationIds[]\`。
+- `id`：稳定 UUID。
+- `spaceId`：所属空间。
+- `type`：对象类型。
+- `title` / `summary`：可检索标题和摘要。
+- `domainIds[]`：一个或多个领域。
+- `projectId`、`nodeId`：可选项目与目录归属。
+- `tags[]`：用户标签与系统标签分开保存。
+- `status`、`priority`、`startAt`、`dueAt`。
+- `createdAt`、`updatedAt`、`revision`、`deletedAt`。
+- `contentBlocks[]`：文本及多媒体内容块。
+- `attachmentIds[]`、`relationIds[]`。
 
 原始内容与结构化提取结果分开保存：用户原话永远保留；提取结果可以重算、修正和标注来源，不得覆盖原文。
 
@@ -188,9 +188,9 @@
 - 点击高频标签 → 打开该标签下的全部对象。
 - 点击图表任一柱/点 → 打开对应时间区间和统计口径的来源对象。
 
-统一实现 \`InsightResult\`：
+统一实现 `InsightResult`：
 
-\`\`\`json
+```json
 {
   "id": "insight-id",
   "metric": "open_tasks",
@@ -204,7 +204,7 @@
   "sourceIds": ["object-1", "object-2", "object-3"],
   "generatedAt": "ISO-8601"
 }
-\`\`\`
+```
 
 每个统计结果必须能解释：统计口径、时间范围、数据来源、是否包含跨领域对象。返回列表后保留筛选状态和滚动位置。
 
@@ -285,14 +285,14 @@
 - 路线图：基础、专项、综合、输出。
 - 课程/知识单元：教材、视频、课程、章节。
 - 练习计划：频率、时长、练习内容。
-- 练习日志：每次实际练习独立成 \`PracticeSession\`。
+- 练习日志：每次实际练习独立成 `PracticeSession`。
 - 作品集：图片、音频、视频、文档和版本。
 - 问题清单：反复出现的错误与待解决难点。
 - 阶段评估：作品对比、标准、反馈和下一步。
 
 一次练习不是普通文本记录，而是结构化对象：
 
-\`\`\`json
+```json
 {
   "type": "practiceSession",
   "projectId": "calligraphy-project",
@@ -306,7 +306,7 @@
   "nextStep": "放慢速度练习提按",
   "attachmentIds": ["practice-photo-01"]
 }
-\`\`\`
+```
 
 SkillGarden 首页展示项目组、每项技能的最近练习、下一步、累计投入和作品变化；另提供“今日练习计划”聚合视图。每日十项技能不会混成一条长记录流，可以按项目、日期、状态、练习时长筛选。
 
@@ -353,7 +353,7 @@ SkillGarden 首页展示项目组、每项技能的最近练习、下一步、�
 
 不能把图片/视频 Base64 直接塞进 localStorage 或单一 JSON。
 
-采用 \`AttachmentStore\` 抽象：
+采用 `AttachmentStore` 抽象：
 
 - Android：应用私有目录保存加密文件；JS 只持有 attachmentId/storageKey，不接触真实私有路径。
 - Web/PWA：IndexedDB 保存加密 Blob。
@@ -366,14 +366,14 @@ SkillGarden 首页展示项目组、每项技能的最近练习、下一步、�
 
 ### 10.1 现有实现的问题
 
-\`RecognizerIntent.ACTION_RECOGNIZE_SPEECH\` 会把识别交给系统默认外部语音服务。设置 \`EXTRA_PREFER_OFFLINE=true\` 并不能保证设备有中文离线模型，也不能保证它不会调用 Google 服务。
+`RecognizerIntent.ACTION_RECOGNIZE_SPEECH` 会把识别交给系统默认外部语音服务。设置 `EXTRA_PREFER_OFFLINE=true` 并不能保证设备有中文离线模型，也不能保证它不会调用 Google 服务。
 
 ### 10.2 2.0 方案
 
 语音输入必须在序程内部有明确状态和可解释的服务来源：
 
-1. 优先检测 Android 设备是否有中文 on-device SpeechRecognizer；只有确认可用时才调用 \`createOnDeviceSpeechRecognizer\`。
-2. 不再用通用 \`ACTION_RECOGNIZE_SPEECH\` 作为默认路径，不自动跳转 Google 语音界面。
+1. 优先检测 Android 设备是否有中文 on-device SpeechRecognizer；只有确认可用时才调用 `createOnDeviceSpeechRecognizer`。
+2. 不再用通用 `ACTION_RECOGNIZE_SPEECH` 作为默认路径，不自动跳转 Google 语音界面。
 3. 若系统无可用中文离线模型，提供可选的本地离线引擎（优先评估 sherpa-onnx 中文模型包），模型独立安装/导入，避免强行把大型模型塞进基础 APK。
 4. 录音过程提供波形、计时、暂停/结束/取消；识别结果进入编辑确认，不直接保存。
 5. 离线模型缺失时明确说明原因，并保留文字录入；不能假装语音已可用。
@@ -448,7 +448,7 @@ AI 仅作为可选二次建议。关闭 AI 时，以上所有核心能力仍完�
 
 当前单体 app.js 不适合作为 2.0 的长期基础。建议按边界拆分：
 
-\`\`\`text
+```text
 UI / Presentation
   AppShell · Router · DesignSystem · Screens · Components
 Application Services
@@ -460,18 +460,18 @@ Domain
 Infrastructure
   Repository · Database · AttachmentStore · Crypto
   SpeechProvider · AIProvider · Notification · Backup
-\`\`\`
+```
 
 ### 13.1 仓储接口
 
 业务逻辑不得直接读写 localStorage 或调用 AndroidBridge：
 
-- \`EntityRepository\`
-- \`ProjectRepository\`
-- \`RelationRepository\`
-- \`AttachmentRepository\`
-- \`SearchRepository\`
-- \`BackupRepository\`
+- `EntityRepository`
+- `ProjectRepository`
+- `RelationRepository`
+- `AttachmentRepository`
+- `SearchRepository`
+- `BackupRepository`
 
 Android 使用结构化本地数据库和应用私有加密附件目录；Web/PWA 使用 IndexedDB。两端共享同一业务 schema、迁移规则、加密备份格式和核心测试语料。
 
@@ -479,7 +479,7 @@ Android 使用结构化本地数据库和应用私有加密附件目录；Web/PW
 
 建议目录：
 
-\`\`\`text
+```text
 src/
   app/                 # 启动、路由、全局状态
   domain/              # 类型、规则、领域服务
@@ -512,7 +512,7 @@ src/
   components/
   theme/
   tests/
-\`\`\`
+```
 
 ### 13.3 存储与迁移
 
@@ -527,7 +527,7 @@ src/
 
 ### 14.1 快速捕获
 
-\`\`\`text
+```text
 点击/长按记录键
   → 文字 / 离线语音 / 拍照 / 选文件
   → 本地解析与多意图切分
@@ -535,11 +535,11 @@ src/
   → 用户修正领域、标签、项目、类型
   → 保存
   → 返回对象详情或收件箱
-\`\`\`
+```
 
 ### 14.2 项目创建
 
-\`\`\`text
+```text
 选择领域
   → 新建项目组（可选）
   → 选择项目模板
@@ -547,17 +547,17 @@ src/
   → 生成阶段/目录
   → 添加任务、资料和附件
   → 日志、成果、复盘持续累积
-\`\`\`
+```
 
 ### 14.3 数据追溯
 
-\`\`\`text
+```text
 首页指标 / 今日关注 / 图表
   → 查询结果页（显示统计口径）
   → 具体对象列表
   → 对象详情
   → 项目 / 来源 / 附件 / 关联对象
-\`\`\`
+```
 
 ## 15. 交付阶段与验收门槛
 
