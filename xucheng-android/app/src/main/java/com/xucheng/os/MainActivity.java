@@ -408,12 +408,15 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     }
     private void importDocumentUris(java.util.ArrayList<Uri> uris) {
         org.json.JSONArray result = new org.json.JSONArray();
-        try {
-            for (Uri uri : uris) result.put(importOneDocument(uri));
-            js("XuchengDocumentsImported", result.toString(), "");
-        } catch (Exception e) {
-            js("XuchengDocumentsImported", result.toString(), e.getMessage() == null ? "文件导入失败" : e.getMessage());
+        StringBuilder errors = new StringBuilder();
+        for (Uri uri : uris) {
+            try { result.put(importOneDocument(uri)); }
+            catch (Exception e) {
+                if (errors.length() > 0) errors.append("；");
+                errors.append(e.getMessage() == null ? "某个文件导入失败" : e.getMessage());
+            }
         }
+        js("XuchengDocumentsImported", result.toString(), errors.toString());
     }
     private void openStoredDocumentFile(String id, String mimeType) {
         try {
