@@ -27,3 +27,10 @@
 - APK 包名与旧版一致，可覆盖安装。
 - APK assets 与源码一致。
 - SHA-256 校验文件随构建产物提供。
+
+## 第四轮：构建与安装兼容性反思
+- 首次 Android 构建发现重复声明 WebView 导航回调；删除新增重复方法，保留原有 appassets 域限制后重新构建通过。
+- 对比 2.0.1 与 3.0.0 APK 的 v2 签名证书 SHA-256，确认两者不同；因此不能安全承诺覆盖安装。
+- 为保护用户旧版数据，3.0.0 改用独立 applicationId com.xucheng.os3，允许并存并通过加密备份迁移。
+- 为后续 3.0.x 测试构建增加 GitHub Actions debug keystore 缓存；不把私钥提交到仓库。
+- 最终 CI 通过 JavaScript 回归、Android 编译、APK 签名、版本、包名和 assets 校验；仍未完成真实荣耀设备安装验收。

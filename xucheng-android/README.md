@@ -10,7 +10,7 @@
 - 修复文档文件夹创建时的父目录关系。
 - 统一数据模型迁移至 schema version 6，保留 2.0.1 既有对象与数据。
 - 密码保险库进入后台或锁定时清理敏感弹窗和明文输入框。
-- Android WebView 阻止离开应用内资源域的页面导航。
+- 复核并保留原有 WebView appassets 域导航限制。
 - 文档索引采用 Android AtomicFile 原子写入。
 - 更新 Service Worker 缓存版本，避免旧脚本长期驻留。
 
@@ -21,30 +21,40 @@
 - 项目：跨领域目标与项目工作台。
 - 领域：打开侧边栏，进入七大生活领域及文件、密码、统计、设置等功能。
 
-## 数据与兼容
-- Android Application ID 保持 com.xucheng.os，可覆盖升级已安装的 2.x 版本。
+## 2.0.1 到 3.0.0 安全迁移
+3.0.0 使用新的 Android Application ID：com.xucheng.os3。这样可以与旧版 com.xucheng.os 并存，避免旧版 APK 与新版本 debug 签名证书不同导致覆盖安装失败，也避免为了安装新版本而先卸载旧版。
+
+建议按以下顺序迁移：
+1. 保留 2.0.1，不要先卸载。
+2. 在 2.0.1 中导出加密数据备份，并妥善记住原主密码。
+3. 如果有附件，在文档资源管理器中另行导出原始文件包。该 ZIP 不加密，务必放在可信位置。
+4. 安装 3.0.0；它会作为独立应用与 2.0.1 并存。
+5. 在 3.0.0 中使用“恢复备份”导入加密数据包，输入原主密码。
+6. 如有附件，再导入原始文件包。
+7. 核对记录、项目、密码保险库、文件和人生交接资料；确认无误后再考虑卸载 2.0.1。
+
+加密数据备份与原始附件包是两种不同的文件，不能互相替代。没有导出的附件不会自动从旧应用复制到新应用。
+
+## 数据与安全
 - 业务保险库仍采用 PBKDF2-HMAC-SHA256 与 AES-256-GCM；3.0 不改变既有加密 envelope 格式。
 - 数据模型从 version 5 迁移至 version 6；迁移只补充默认字段，不主动删除既有记录。
-- 附件原始文件仍与加密结构化数据包分开管理。原始 ZIP 不加密，导出前会明确提示。
-- 首次升级建议先导出一份加密备份，再安装 3.0。
-
-## 安全边界
 - 密码保险库不进入全局搜索。
 - 密码保险库独立主密码遗忘后不可恢复。
 - 云端 AI 默认关闭，必须明确配置与授权。
+- 原始 ZIP 不加密，导出前会明确提示。
 - 3.0 不宣称通过第三方安全审计，不替代专业密码管理器、遗嘱或法定授权。
-- WebView 页面只允许停留在 APK 内置 appassets 域；外部网址导航被阻止。
 
 ## 工程与构建
+- Android Application ID: com.xucheng.os3（与 2.0.1 并存）
 - JDK 17；Android SDK Platform 35；Build Tools 35.0.0
 - Gradle 8.9；Android Gradle Plugin 8.7.3
 - minSdk 26 / targetSdk 34
 - versionCode 300000 / versionName 3.0.0
 - ABI: arm64-v8a, armeabi-v7a
+- 当前交付为 debug 签名 APK，适合个人安装验证，不是面向商店发布的 release 签名包。
+- 3.0 开发分支通过 GitHub Actions 缓存固定 debug keystore，后续同一分支构建尽量保持签名连续；若清除缓存或换构建环境，仍需按备份恢复流程迁移。
 
 运行 ./test.sh 后使用 gradle --no-daemon clean :app:assembleDebug 构建。
-
-APK 输出路径：app/build/outputs/apk/debug/app-debug.apk
 
 ## 3.0 明确未完成的能力
 - 七大领域已支持统一数据与多领域关联，但不是七套完整的专业垂直软件。

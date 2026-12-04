@@ -24,3 +24,8 @@
 - 保持 applicationId 与 2.x 一致。
 - 保持 AES-256-GCM 加密 envelope 兼容。
 - 结构化数据 schema 从 version 5 升级到 version 6。
+
+## 安装与迁移说明
+- 3.0.0 使用独立 applicationId com.xucheng.os3，与 2.0.1 并存，避免不同 debug 签名导致覆盖安装失败。
+- 迁移前先导出加密数据备份；原始附件包需要单独导出，ZIP 不加密。
+- CI 缓存固定的 3.0 debug keystore，便于同一分支后续测试版本保持签名连续。
