@@ -29,3 +29,5 @@
 - 3.0.0 使用独立 applicationId com.xucheng.os3，与 2.0.1 并存，避免不同 debug 签名导致覆盖安装失败。
 - 迁移前先导出加密数据备份；原始附件包需要单独导出，ZIP 不加密。
 - CI 缓存固定的 3.0 debug keystore，便于同一分支后续测试版本保持签名连续。
+
+- Gradle 显式绑定 JKS debug keystore，CI 缓存键升级为 xucheng-os3-debug-signing-jks-v1，避免默认 debug 签名回退。

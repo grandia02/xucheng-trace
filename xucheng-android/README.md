@@ -52,7 +52,7 @@
 - versionCode 300000 / versionName 3.0.0
 - ABI: arm64-v8a, armeabi-v7a
 - 当前交付为 debug 签名 APK，适合个人安装验证，不是面向商店发布的 release 签名包。
-- 3.0 开发分支通过 GitHub Actions 缓存固定 debug keystore，后续同一分支构建尽量保持签名连续；若清除缓存或换构建环境，仍需按备份恢复流程迁移。
+- 3.0 开发分支通过 GitHub Actions 缓存 JKS debug keystore，并在 Gradle 中显式绑定该文件；后续同一分支构建应保持签名连续。若清除缓存或换构建环境，仍需按备份恢复流程迁移。
 
 运行 ./test.sh 后使用 gradle --no-daemon clean :app:assembleDebug 构建。
 

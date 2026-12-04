@@ -41,3 +41,8 @@
 - APK SHA-256 为 57940122f748883681172601c29afe34e7b8ca94b3f8cce10d5274af6bc74c39。
 - 签名证书 SHA-256 为 379e98ce7689896b402417df80e4f7135052b9900933549149608a225da79efc。
 - 首次 CI 构建已生成并保存 3.0 debug keystore cache；需下一次构建命中缓存并保持同一证书，才算验证后续 3.0.x 可连续覆盖安装。
+
+## 第六轮：签名缓存反思与修正
+- 第二次构建虽然恢复到缓存，但 APK 证书指纹仍改变，说明仅恢复文件不能证明 Gradle 实际使用了它。
+- 根因处理：为 debug build type 显式配置 stableDebug，固定 JKS 类型、文件路径、alias 与密码；CI 改用独立 JKS cache key。
+- 构建日志同时输出缓存密钥证书指纹，交付前要求其与 APK signer fingerprint 完全一致，并通过下一次缓存命中构建验证连续性。
