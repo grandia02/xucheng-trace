@@ -6,7 +6,7 @@ const app = read('app.js'), v2 = read('v2.js'), v3 = read('v3.js'), core = read(
 assert.match(html, /id="legacyDialog"/);
 assert.match(html, /data-action="legacy-close"/);
 assert.match(v3, /closest\('\[data-action="legacy-close"\]'\)/, 'legacy dialog must have an explicit close handler');
-assert.match(v3, /e\.target instanceof HTMLDialogElement&&e\.target\.open\)e\.target\.close\(\)/, 'backdrop dismissal must be supported');
+assert.match(v3, /getBoundingClientRect\(\)/, 'only actual backdrop taps dismiss dialogs');
 assert.match(v3, /document\.addEventListener\('cancel'/, 'Escape/cancel must clear legacy edit state');
 assert.match(app, /calendar:window\.calendarView\|\|homeView/);
 assert.match(app, /assets:window\.assetsView\|\|homeView/);
@@ -18,4 +18,7 @@ assert.match(v3, /data-asset-delete/);
 assert.match(core, /v\.assets = array\(v\.assets\)/);
 assert.match(core, /array\(vault && vault\.assets\)/);
 assert.match(v2, /function saveLegacyV2/);
+assert.match(v2, /calendar:window\.calendarView,assets:window\.assetsView/);
+assert.match(v3, /calendarSelected = localToday\(\);/);
+assert.match(v3, /captureManualFields\.add\('quickDate'\)/);
 console.log('XUCHENG OS 3.0 UI contract checks: PASS');

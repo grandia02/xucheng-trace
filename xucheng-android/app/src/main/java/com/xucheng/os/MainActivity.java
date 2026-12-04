@@ -764,8 +764,12 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     }
 
     @Override public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
+        if (webView == null) { super.onBackPressed(); return; }
+        webView.evaluateJavascript("Boolean(window.XuchengHandleBack && window.XuchengHandleBack())", handled -> {
+            if ("true".equals(handled)) return;
+            if (webView != null && webView.canGoBack()) webView.goBack();
+            else MainActivity.super.onBackPressed();
+        });
     }
     @Override protected void onDestroy() {
         if (fileCallback != null) fileCallback.onReceiveValue(null);

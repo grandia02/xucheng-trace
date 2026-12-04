@@ -130,3 +130,5 @@ body.dark .x3-overview{background:linear-gradient(125deg,#152f27,#244b3a)}
  .x3-asset-row{gap:8px}
  .x3-asset-value{font-size:11px}
 }
+
+.x3-shortcuts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.x3-cal-cell:focus-visible,.x3-cal-event:focus-visible{outline:2px solid var(--forest);outline-offset:2px}.x3-asset-dialog details{padding:10px;border:1px solid var(--line);border-radius:8px}.x3-asset-dialog details summary{cursor:pointer}.x3-asset-row .secondary{flex:none;padding:8px 10px}.x3-asset-dialog [data-asset-delete]{margin-top:8px;color:#a65346}
