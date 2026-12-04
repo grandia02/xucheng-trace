@@ -38,7 +38,10 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private byte[] pendingSave;
     private String pendingMime = "application/octet-stream";
     private String pendingDocumentManifest = "[]";
-    private android.speech.SpeechRecognizer onDeviceRecognizer;
+    private com.k2fsa.sherpa.onnx.OnlineRecognizer sherpaRecognizer;
+    private android.media.AudioRecord voiceAudioRecord;
+    private volatile boolean voiceActive = false;
+    private Thread voiceThread;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -161,6 +164,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         @JavascriptInterface public void aiChat(String json){new Thread(()->requestAI(json),"xucheng-ai").start();}
 
         @JavascriptInterface public void startVoiceInput() { runOnUiThread(() -> startOnDeviceSpeech()); }
+        @JavascriptInterface public void stopVoiceInput() { runOnUiThread(() -> stopVoiceInputInternal()); }
 
         @JavascriptInterface public void pickDocuments() { runOnUiThread(() -> beginPickDocuments()); }
         @JavascriptInterface public void openStoredDocument(String id, String mime) { runOnUiThread(() -> openStoredDocumentFile(id, mime)); }
@@ -569,50 +573,118 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
     private void startOnDeviceSpeech() {
-        if (android.os.Build.VERSION.SDK_INT < 31 || !android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            js("XuchengVoiceResult", "", "此设备没有可用的系统离线语音识别引擎。序程不会调用 Google 或在线识别服务，请使用键盘语音输入或安装本地中文语音模型。");
-            return;
-        }
+        if (voiceActive) { stopVoiceInputInternal(); return; }
         if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQUEST_ON_DEVICE_AUDIO_PERMISSION);
             return;
         }
+        voiceActive = true;
+        js("XuchengVoiceState", "loading", "");
+        voiceThread = new Thread(this::runSherpaRecognition, "xucheng-offline-speech");
+        voiceThread.start();
+    }
+
+    private synchronized void ensureSherpaRecognizer() {
+        if (sherpaRecognizer != null) return;
+        com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig transducer = new com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig();
+        transducer.setEncoder("sherpa-zh/encoder.onnx");
+        transducer.setDecoder("sherpa-zh/decoder.onnx");
+        transducer.setJoiner("sherpa-zh/joiner.onnx");
+        com.k2fsa.sherpa.onnx.OnlineModelConfig model = new com.k2fsa.sherpa.onnx.OnlineModelConfig();
+        model.setTransducer(transducer);
+        model.setTokens("sherpa-zh/tokens.txt");
+        model.setModelType("zipformer");
+        model.setDebug(false);
+        com.k2fsa.sherpa.onnx.OnlineRecognizerConfig config = new com.k2fsa.sherpa.onnx.OnlineRecognizerConfig();
+        config.setModelConfig(model);
+        sherpaRecognizer = new com.k2fsa.sherpa.onnx.OnlineRecognizer(getAssets(), config);
+    }
+
+    private void runSherpaRecognition() {
+        com.k2fsa.sherpa.onnx.OnlineStream stream = null;
+        String finalText = "";
+        String error = "";
         try {
-            if (onDeviceRecognizer != null) { onDeviceRecognizer.destroy(); onDeviceRecognizer = null; }
-            onDeviceRecognizer = android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
-            onDeviceRecognizer.setRecognitionListener(new android.speech.RecognitionListener() {
-                @Override public void onReadyForSpeech(android.os.Bundle params) { js("XuchengVoiceState", "listening", ""); }
-                @Override public void onBeginningOfSpeech() {}
-                @Override public void onRmsChanged(float rmsdB) {}
-                @Override public void onBufferReceived(byte[] buffer) {}
-                @Override public void onEndOfSpeech() { js("XuchengVoiceState", "processing", ""); }
-                @Override public void onError(int error) {
-                    String message = error == android.speech.SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ? "本机离线引擎不支持中文，请安装中文离线模型" : "离线语音识别失败，请重试或使用键盘语音输入";
-                    js("XuchengVoiceResult", "", message);
-                    releaseOnDeviceRecognizer();
+            ensureSherpaRecognizer();
+            int sampleRate = 16000;
+            int minBuffer = android.media.AudioRecord.getMinBufferSize(sampleRate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+            if (minBuffer <= 0) throw new IllegalStateException("设备不支持 16 kHz 单声道录音");
+            int bufferBytes = Math.max(minBuffer * 2, sampleRate / 5 * 2);
+            voiceAudioRecord = new android.media.AudioRecord(
+                android.media.MediaRecorder.AudioSource.MIC, sampleRate,
+                android.media.AudioFormat.CHANNEL_IN_MONO,
+                android.media.AudioFormat.ENCODING_PCM_16BIT, bufferBytes
+            );
+            if (voiceAudioRecord.getState() != android.media.AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("无法初始化麦克风");
+            voiceAudioRecord.startRecording();
+            stream = sherpaRecognizer.createStream("");
+            js("XuchengVoiceState", "listening", "");
+            short[] pcm = new short[1600];
+            StringBuilder result = new StringBuilder();
+            long startedAt = System.currentTimeMillis(), lastLoudAt = 0;
+            boolean heardSpeech = false;
+            while (voiceActive && System.currentTimeMillis() - startedAt < 20000) {
+                int count = voiceAudioRecord.read(pcm, 0, pcm.length);
+                if (count <= 0) {
+                    if (!voiceActive) break;
+                    continue;
                 }
-                @Override public void onResults(android.os.Bundle results) {
-                    java.util.ArrayList<String> values = results.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
-                    String transcript = values == null || values.isEmpty() ? "" : values.get(0);
-                    js("XuchengVoiceResult", transcript, transcript.isEmpty() ? "没有识别到语音，请重试" : "");
-                    releaseOnDeviceRecognizer();
+                double energy = 0;
+                for (int i = 0; i < count; i++) { double v = pcm[i] / 32768.0; energy += v * v; }
+                double rms = Math.sqrt(energy / Math.max(1, count));
+                long now = System.currentTimeMillis();
+                if (rms > 0.012) { heardSpeech = true; lastLoudAt = now; }
+                float[] samples = new float[count];
+                for (int i = 0; i < count; i++) samples[i] = pcm[i] / 32768.0f;
+                stream.acceptWaveform(samples, sampleRate);
+                while (sherpaRecognizer.isReady(stream)) sherpaRecognizer.decode(stream);
+                boolean endpoint = sherpaRecognizer.isEndpoint(stream);
+                String partial = sherpaRecognizer.getResult(stream).getText();
+                if (endpoint) {
+                    if (partial != null && !partial.trim().isEmpty()) { result.append(partial.trim()); break; }
+                    sherpaRecognizer.reset(stream);
                 }
-                @Override public void onPartialResults(android.os.Bundle partialResults) {}
-                @Override public void onEvent(int eventType, android.os.Bundle params) {}
-            });
-            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN");
-            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-            onDeviceRecognizer.startListening(intent);
+                if (heardSpeech && lastLoudAt > 0 && now - lastLoudAt > 3500) {
+                    if (partial != null && !partial.trim().isEmpty()) result.append(partial.trim());
+                    break;
+                }
+            }
+            if (result.length() == 0 && stream != null && voiceActive) {
+                stream.inputFinished();
+                while (sherpaRecognizer.isReady(stream)) sherpaRecognizer.decode(stream);
+                String tail = sherpaRecognizer.getResult(stream).getText();
+                if (tail != null && !tail.trim().isEmpty()) result.append(tail.trim());
+            }
+            finalText = result.toString().trim();
+            if (finalText.isEmpty() && voiceActive) error = "没有识别到清晰语音，请靠近麦克风后重试";
+            else if (!heardSpeech && voiceActive) error = "没有检测到语音输入";
         } catch (Exception e) {
-            js("XuchengVoiceResult", "", "本机离线语音引擎启动失败，请使用键盘语音输入");
-            releaseOnDeviceRecognizer();
+            if (voiceActive) error = "本地中文语音引擎启动或识别失败：" + (e.getMessage() == null ? "请重试" : e.getMessage());
+        } finally {
+            if (stream != null) { try { stream.release(); } catch (Exception ignored) {} }
+            stopAudioRecorder();
+            voiceActive = false;
+            js("XuchengVoiceResult", finalText, error);
         }
     }
-    private void releaseOnDeviceRecognizer() {
-        runOnUiThread(() -> { if (onDeviceRecognizer != null) { try { onDeviceRecognizer.destroy(); } catch (Exception ignored) {} onDeviceRecognizer = null; } });
+
+    private void stopVoiceInputInternal() {
+        voiceActive = false;
+        try { if (voiceAudioRecord != null && voiceAudioRecord.getRecordingState() == android.media.AudioRecord.RECORDSTATE_RECORDING) voiceAudioRecord.stop(); } catch (Exception ignored) {}
+    }
+
+    private void stopAudioRecorder() {
+        try {
+            if (voiceAudioRecord != null) {
+                if (voiceAudioRecord.getRecordingState() == android.media.AudioRecord.RECORDSTATE_RECORDING) voiceAudioRecord.stop();
+                voiceAudioRecord.release();
+            }
+        } catch (Exception ignored) {}
+        voiceAudioRecord = null;
+    }
+
+    private synchronized void releaseSherpaRecognizer() {
+        if (sherpaRecognizer != null) { try { sherpaRecognizer.release(); } catch (Exception ignored) {} sherpaRecognizer = null; }
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -694,7 +766,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     }
     @Override protected void onDestroy() {
         if (fileCallback != null) fileCallback.onReceiveValue(null);
-        if (onDeviceRecognizer != null) { try { onDeviceRecognizer.destroy(); } catch (Exception ignored) {} onDeviceRecognizer = null; }
+        stopVoiceInputInternal();
+        stopAudioRecorder();
+        releaseSherpaRecognizer();
         if (webView != null) { webView.removeJavascriptInterface("AndroidBridge"); webView.destroy(); }
         super.onDestroy();
     }
