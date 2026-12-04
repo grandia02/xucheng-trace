@@ -9,6 +9,7 @@
     const v = Object.assign({}, input);
     v.version = 6;
     v.legacyRecords = array(v.legacyRecords).map(x => Object.assign({ spaceId: 'personal' }, x));
+    v.assets = array(v.assets).map(x => Object.assign({ spaceId: 'personal', ownerType: 'personal', ownerName: '', kind: 'asset', category: 'other', currency: 'CNY', valuationHistory: [] }, x));
     v.spaces = array(v.spaces).length ? v.spaces : [
       { id: 'personal', name: '个人空间', kind: 'personal', role: 'owner' },
       { id: 'family', name: '家庭空间', kind: 'family', role: 'owner' }
@@ -66,6 +67,23 @@
       documents: array(documents).filter(x => !x.deletedAt).length
     };
   }
+  function calendarEvents(vault, spaceId, year, month) {
+    const prefix = String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0');
+    const out = [];
+    array(vault && vault.items).filter(x => inSpace(x, spaceId)).forEach(x => {
+      const date = text(x.dueAt || x.date || x.eventDate).slice(0, 10);
+      if (date.startsWith(prefix) && (x.type === 'task' || x.type === 'reminder' || x.type === 'event')) out.push({ id: x.id, kind: 'record', date, title: text(x.text) || '未命名事项', status: x.done ? 'done' : 'open', type: x.type });
+    });
+    array(vault && vault.legacyRecords).filter(x => inSpace(x, spaceId)).forEach(x => {
+      const date = text(x.dueDate).slice(0, 10);
+      if (date.startsWith(prefix)) out.push({ id: x.id, kind: 'legacy', date, title: text(x.title) + ' · 交接日期', status: 'open', type: 'legacy' });
+    });
+    array(vault && vault.assets).filter(x => inSpace(x, spaceId) && !x.deletedAt).forEach(x => {
+      const date = text(x.nextReviewDate).slice(0, 10);
+      if (date.startsWith(prefix)) out.push({ id: x.id, kind: 'asset', date, title: text(x.name) + ' · 资产复核', status: 'open', type: 'asset-review' });
+    });
+    return out.sort((a,b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+  }
   function search(vault, query, spaceId) {
     const q = text(query).trim().toLocaleLowerCase();
     if (!q) return [];
@@ -87,7 +105,10 @@
       if ([x.title, x.provider, x.identifier, x.notes, x.kind].join(' ').toLocaleLowerCase().includes(q))
         results.push({ kind: 'legacy', id: x.id, title: text(x.title), subtitle: '人生交接 · ' + text(x.provider) });
     });
+    array(vault && vault.assets).filter(x => inSpace(x, spaceId) && !x.deletedAt).forEach(x => {
+      if ([x.name, x.category, x.ownerName, x.institution, x.notes].join(' ').toLocaleLowerCase().includes(q)) results.push({ kind: 'asset', id: x.id, title: text(x.name), subtitle: (x.kind === 'liability' ? '负债' : '资产') + ' · ' + text(x.ownerName || '个人') });
+    });
     return results.slice(0, 40);
   }
-  root.XuchengV3Core = Object.freeze({ normalizeVault, itemDomains, belongsToDomain, safeHierarchy, summarize, search });
+  root.XuchengV3Core = Object.freeze({ normalizeVault, itemDomains, belongsToDomain, safeHierarchy, summarize, calendarEvents, search });
 })(typeof window !== 'undefined' ? window : globalThis);
