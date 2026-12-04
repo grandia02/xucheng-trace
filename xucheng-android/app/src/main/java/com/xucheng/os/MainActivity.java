@@ -167,6 +167,11 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         @JavascriptInterface public void deleteStoredDocument(String id) { deleteStoredDocumentFile(id); }
         @JavascriptInterface public void exportDocumentBundle(String manifest) { runOnUiThread(() -> beginExportDocumentBundle(manifest)); }
         @JavascriptInterface public void importDocumentBundle() { runOnUiThread(() -> beginImportDocumentBundle()); }
+        @JavascriptInterface public void updateDocumentIndex(String json) { updateDocumentIndexFile(json); }
+        @JavascriptInterface public void configureOriginalFilesBackup(boolean enabled) {
+            prefs().edit().putBoolean("backup_original_files", enabled).apply();
+            if (!enabled) new java.io.File(getFilesDir(), "xucheng-documents-index.json").delete();
+        }
         @JavascriptInterface public void copySensitiveToClipboard(String value, int seconds) { runOnUiThread(() -> copySensitive(value, seconds)); }
         @JavascriptInterface public void setSystemBarsTheme(boolean dark) { runOnUiThread(() -> setBarsTheme(dark)); }
 
@@ -319,6 +324,19 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         java.io.File dir = documentsDir();
         java.io.File[] files = dir.listFiles((d, name) -> name.equals(id) || name.startsWith(id + "."));
         return files == null || files.length == 0 ? null : files[0];
+    }
+    private void updateDocumentIndexFile(String json) {
+        if (json == null || json.length() > 5_000_000) return;
+        try {
+            java.io.File target = new java.io.File(getFilesDir(), "xucheng-documents-index.json");
+            java.io.File temp = new java.io.File(getFilesDir(), "xucheng-documents-index.tmp");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(temp)) {
+                out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.getFD().sync();
+            }
+            if (target.exists()) target.delete();
+            temp.renameTo(target);
+        } catch (Exception e) { android.util.Log.w("XUCHENG", "Document index update failed"); }
     }
     private void beginPickDocuments() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
