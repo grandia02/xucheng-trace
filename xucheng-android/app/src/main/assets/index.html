@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#183f34"><meta name="description" content="序程 XUCHENG：让生活简单有序，有条不紊，从容不迫。">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css"><title>序程 XUCHENG 1.0.0</title>
+</head>
+<body>
+  <div id="lockScreen" class="lock-screen">
+    <div class="lock-card">
+      <div class="brand-mark">序</div><p class="eyebrow">PERSONAL LIFE OPERATING SYSTEM</p>
+      <h1>序程 <span>XUCHENG</span></h1><p class="muted">让生活简单有序，有条不紊，从容不迫。</p>
+      <div id="lockIntro"></div>
+      <label class="field-label" for="masterPassword">主密码</label>
+      <input id="masterPassword" type="password" autocomplete="current-password" placeholder="设置或输入本地加密密码">
+      <button id="unlockBtn" class="primary wide">解锁序程</button><button id="biometricUnlockBtn" class="secondary wide hidden" type="button">指纹解锁</button>
+      <p class="tiny muted">数据仅保存在本设备的浏览器存储中，并在写入前加密。请妥善保管主密码。</p>
+      <p id="lockError" class="error" role="alert"></p>
+    </div>
+  </div>
+  <div id="app" class="app-shell hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-brand"><div class="brand-mark small">序</div><div><b>序程</b><small>XUCHENG OS</small></div></div>
+      <div class="space-switch"><span class="dot"></span><span>我的生活空间</span><span class="chevron">⌄</span></div>
+      <nav id="mainNav" class="main-nav" aria-label="主导航">
+        <button class="nav-item active" data-view="home"><span>⌂</span>生活驾驶舱</button>
+        <div class="nav-caption">生活领域</div>
+        <button class="nav-item" data-view="body"><span>✳</span>BodyFix <small>身体</small></button>
+        <button class="nav-item" data-view="money"><span>◈</span>MoneyFlow <small>财务</small></button>
+        <button class="nav-item" data-view="legacy"><span>⌑</span>Legacy <small>人生交接</small></button>
+        <button class="nav-item" data-view="homeflow"><span>⌂</span>HomeFlow <small>家庭</small></button>
+        <button class="nav-item" data-view="skill"><span>✦</span>SkillGarden <small>技能</small></button>
+        <button class="nav-item" data-view="mind"><span>⌘</span>MindForge <small>认知</small></button>
+        <button class="nav-item" data-view="relation"><span>♡</span>Relation <small>关系</small></button>
+        <div class="nav-caption">个人系统</div>
+        <button class="nav-item" data-view="timeline"><span>◷</span>人生时间轴</button>
+        <button class="nav-item" data-view="inbox"><span>♧</span>通知与待办 <i id="navBadge" class="nav-badge hidden">0</i></button>
+        <button class="nav-item" data-view="analytics"><span>▥</span>统计分析</button><button class="nav-item" data-view="settings"><span>⚙</span>设置与数据</button>
+      </nav>
+      <div class="sidebar-bottom"><div class="privacy-chip"><span>●</span> 本地加密空间</div><button id="lockBtn" class="quiet-btn">锁定序程 ↗</button></div>
+    </aside>
+    <main class="main-area">
+      <header class="topbar"><button id="mobileMenu" class="icon-btn mobile-only" aria-label="打开导航">☰</button><div class="crumb">我的生活 <span>/</span> <b id="crumbTitle">生活驾驶舱</b></div><div class="top-actions"><button id="quickTop" class="quick-top">＋ <span>快速记录</span></button><button id="themeBtn" class="icon-btn" title="切换主题">◐</button><div class="avatar">Z</div></div></header>
+      <section id="content" class="content"></section>
+    </main>
+  </div>
+  <dialog id="quickDialog" class="modal capture-modal"><form method="dialog" id="quickForm">
+    <div class="capture-topline"><span class="capture-kicker">序程 · 随手记录</span><button class="icon-btn close-dialog" value="cancel" aria-label="关闭">×</button></div>
+    <div class="capture-heading"><div><h2>把事情交给序程</h2><p class="muted capture-subtitle">自然表达，自动整理。可随时修改识别结果。</p></div><div class="capture-orb">序</div></div>
+    <label class="sr-only" for="quickText">记录内容</label>
+    <textarea id="quickText" rows="4" maxlength="5000" placeholder="今天做了什么？有什么需要记住？"></textarea>
+    <div class="capture-ai-row"><span class="ai-spark">✦</span><span id="extractState">等待识别</span><button type="button" class="text-link" id="aiOrganizeBtn">AI 深度整理</button></div>
+    <div class="capture-tags" id="captureTags"></div>
+    <div class="capture-type-row" id="captureType">
+      <button type="button" class="capture-type active" data-capture-type="note">记录</button>
+      <button type="button" class="capture-type" data-capture-type="task">待办</button>
+      <button type="button" class="capture-type" data-capture-type="reminder">提醒</button>
+      <button type="button" class="capture-type" data-capture-type="event">事件</button>
+    </div>
+    <details class="capture-details"><summary>补充属性 <span>时间 · 金额 · 标签 · 优先级</span></summary>
+      <div class="capture-detail-grid">
+        <label>日期<input id="quickDate" type="date"></label><label>时间<input id="quickTime" type="time"></label>
+        <label>金额（可选）<input id="quickAmount" type="number" min="0" step="0.01" placeholder="0.00"></label>
+        <label>优先级<select id="quickPriority"><option value="normal">普通</option><option value="high">重要</option><option value="urgent">紧急</option></select></label>
+        <label class="full-field">标签（逗号分隔，可自行修改）<input id="quickTags" maxlength="400" placeholder="例如：保险，家庭，续费"></label>
+      </div>
+    </details>
+    <input id="quickDomain" type="hidden" value="general"><input id="quickType" type="hidden" value="note">
+    <div class="capture-footer"><span class="privacy-note">默认本地整理 · 用户确认后保存</span><div class="modal-actions"><button class="secondary" value="cancel">取消</button><button id="saveQuick" class="primary" value="default">保存记录</button></div></div>
+  </form></dialog>
+  <dialog id="legacyDialog" class="modal legacy-modal"><form id="legacyForm">
+    <div class="modal-head"><div><p class="eyebrow">LEGACY RECORD</p><h2>添加人生交接资料</h2></div><button class="icon-btn close-dialog" type="button" data-action="legacy-close" aria-label="关闭">×</button></div>
+    <p class="tiny muted">只记录交接所需的线索和办理信息。不要填写明文密码、完整银行卡号、私钥或验证码。</p>
+    <label>资料类别<select id="legacyKind"><option value="bank">银行与支付账户</option><option value="insurance">保险保单</option><option value="digital">数字账户</option><option value="subscription">订阅与周期费用</option><option value="asset">资产</option><option value="liability">债务与负担</option><option value="contract">合同与重要文件</option><option value="contact">紧急联系人</option><option value="task">待交接事项</option></select></label>
+    <label>名称 / 服务名称<input id="legacyTitle" required maxlength="100" placeholder="例如：中国银行工资账户、某云盘会员"></label>
+    <div class="form-grid"><label>机构 / 服务商<input id="legacyProvider" maxlength="100" placeholder="银行、保险公司或服务商"></label><label>账户标识（脱敏）<input id="legacyIdentifier" maxlength="60" placeholder="例如：尾号 1234 / 登录邮箱提示"></label></div>
+    <div class="form-grid"><label>金额（人民币，可选）<input id="legacyAmount" type="number" min="0" step="0.01" placeholder="订阅费用或金额"></label><label>费用周期<select id="legacyCadence"><option value="yearly">每年</option><option value="monthly">每月</option><option value="quarterly">每季度</option><option value="weekly">每周</option></select></label></div>
+    <div class="form-grid"><label>到期 / 续费 / 重要日期<input id="legacyDate" type="date"></label><label>联系渠道<input id="legacyContact" maxlength="120" placeholder="客服电话、官网或联系人"></label></div>
+    <label>交接说明 / 办理线索<textarea id="legacyNotes" rows="3" maxlength="1500" placeholder="资料位置、办理入口、需要准备的材料、家人应先做什么……"></textarea></label>
+    <div class="modal-actions"><button type="button" class="secondary" data-action="legacy-close">取消</button><button type="submit" class="primary">加密保存资料</button></div>
+  </form></dialog>
+  <dialog id="taskCompleteDialog" class="modal"><form id="taskCompleteForm"><div class="modal-head"><div><p class="eyebrow">TASK COMPLETION</p><h2>确认办结</h2><p id="completeTaskTitle"></p></div><button type="button" id="cancelComplete" class="icon-btn">×</button></div><label>办结回复<textarea id="completionReply" required rows="4" placeholder="完成结果、后续事项"></textarea></label><div class="modal-actions"><button type="submit" class="primary">确认完成</button></div></form></dialog><dialog id="detailDialog" class="modal"><div id="detailBody"></div></dialog>
+  <nav class="mobile-dock" id="mobileDock" aria-label="底部快捷导航">
+    <button data-dock-view="home" class="dock-item active"><span>⌂</span><small>首页</small></button>
+    <button data-dock-view="timeline" class="dock-item"><span>◷</span><small>时间轴</small></button>
+    <button id="dockCapture" class="dock-capture" aria-label="点击添加记录，长按语音输入"><span>＋</span><small>记录</small></button>
+    <button data-dock-view="inbox" class="dock-item"><span>♧</span><small>待办</small></button>
+    <button data-dock-view="settings" class="dock-item"><span>☷</span><small>我的</small></button>
+  </nav>
+  <input id="fileInput" type="file" accept=".json,.enc,.xuc,.xch,application/json" hidden>
+  <script src="app.js"></script>
+</body></html>
