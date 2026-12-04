@@ -93,3 +93,5 @@ body.dark .x2-secret{background:#111b17}
 .x2-segment>b{grid-row:span 2;color:var(--forest2)}
 .x2-segment>span{overflow-wrap:anywhere}
 .x2-segment>small{color:var(--muted);font-size:10px}
+
+.x2-node{cursor:pointer;border-radius:7px;padding-right:8px}.x2-node.active{background:var(--sage2);color:var(--forest)}body.dark .x2-node.active{background:#26382d;color:#d4e4d6}
