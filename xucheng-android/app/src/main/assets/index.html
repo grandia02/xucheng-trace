@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#183f34"><meta name="description" content="序程 XUCHENG：让生活简单有序，有条不紊，从容不迫。">
   <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="v2.css"><title>序程 XUCHENG OS 2.0.0</title>
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="v2.css"><link rel="stylesheet" href="v3.css"><title>序程 XUCHENG OS 3.0.0</title>
 </head>
 <body>
   <div id="lockScreen" class="lock-screen">
@@ -45,7 +45,7 @@
       <div class="sidebar-bottom"><div class="privacy-chip"><span>●</span> 本地加密空间</div><button id="lockBtn" class="quiet-btn">锁定序程 ↗</button></div>
     </aside>
     <main class="main-area">
-      <header class="topbar"><button id="mobileMenu" class="icon-btn mobile-only" aria-label="打开导航">☰</button><div class="crumb">我的生活 <span>/</span> <b id="crumbTitle">生活驾驶舱</b></div><div class="top-actions"><button id="quickTop" class="quick-top">＋ <span>快速记录</span></button><button id="themeBtn" class="icon-btn" title="切换主题">◐</button><div class="avatar">Z</div></div></header>
+      <header class="topbar"><button id="mobileMenu" class="icon-btn mobile-only" aria-label="打开导航">☰</button><div class="crumb">我的生活 <span>/</span> <b id="crumbTitle">生活驾驶舱</b></div><div class="top-actions"><button id="quickTop" class="quick-top">＋ <span>快速记录</span></button><button id="globalSearchBtn" class="icon-btn" type="button" aria-label="全局搜索" title="全局搜索（Ctrl+K）">⌕</button><button id="themeBtn" class="icon-btn" title="切换主题">◐</button><div class="avatar">Z</div></div></header>
       <section id="content" class="content"></section>
     </main>
   </div>
@@ -87,11 +87,11 @@
   <dialog id="taskCompleteDialog" class="modal"><form id="taskCompleteForm"><div class="modal-head"><div><p class="eyebrow">TASK COMPLETION</p><h2>确认办结</h2><p id="completeTaskTitle"></p></div><button type="button" id="cancelComplete" class="icon-btn">×</button></div><label>办结回复<textarea id="completionReply" required rows="4" placeholder="完成结果、后续事项"></textarea></label><div class="modal-actions"><button type="submit" class="primary">确认完成</button></div></form></dialog><dialog id="detailDialog" class="modal"><div id="detailBody"></div></dialog>
   <nav class="mobile-dock" id="mobileDock" aria-label="底部快捷导航">
     <button data-dock-view="home" class="dock-item active"><span>⌂</span><small>首页</small></button>
-    <button data-dock-view="projects" class="dock-item"><span>▦</span><small>项目</small></button>
+    <button data-dock-view="inbox" class="dock-item"><span>☷</span><small>收件箱</small></button>
     <button id="dockCapture" class="dock-capture" aria-label="点击添加记录，长按语音输入"><span>＋</span><small>记录</small></button>
-    <button data-dock-view="documents" class="dock-item"><span>▧</span><small>文件</small></button>
-    <button data-dock-view="settings" class="dock-item"><span>☷</span><small>我的</small></button>
+    <button data-dock-view="projects" class="dock-item"><span>▦</span><small>项目</small></button>
+    <button id="dockDomains" class="dock-item" type="button" aria-label="打开生活领域"><span>◫</span><small>领域</small></button>
   </nav>
   <input id="fileInput" type="file" accept=".json,.enc,.xuc,.xch,application/json" hidden>
-  <script src="app.js"></script><script src="classifier.js"></script><script src="v2.js"></script>
+  <script src="app.js"></script><script src="classifier.js"></script><script src="v2.js"></script><script src="v3-core.js"></script><script src="v3.js"></script>
 </body></html>

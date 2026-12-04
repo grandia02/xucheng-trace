@@ -2,4 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 node --check app/src/main/assets/app.js
+node --check app/src/main/assets/v2.js
+node --check app/src/main/assets/v3-core.js
+node --check app/src/main/assets/v3.js
 for t in tests/*.test.mjs; do node "$t"; done

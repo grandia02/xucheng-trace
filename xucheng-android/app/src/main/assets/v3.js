@@ -1,0 +1,149 @@
+(function () {
+  'use strict';
+  const Core = window.XuchengV3Core;
+  const $ = selector => document.querySelector(selector);
+  const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const spaceId = () => activeSpaceId || 'personal';
+  const items = () => window.currentItems ? window.currentItems() : (vault.items || []).filter(x => (x.spaceId || 'personal') === spaceId());
+  const projects = () => (vault.projects || []).filter(x => (x.spaceId || 'personal') === spaceId() && !x.archivedAt);
+  const documents = () => (vault.documents || []).filter(x => (x.spaceId || 'personal') === spaceId() && !x.deletedAt);
+
+  const oldBlankVault = window.blankVault;
+  window.blankVault = function () { return Core.normalizeVault(oldBlankVault()); };
+  const oldMigrateVault = window.migrateVault;
+  window.migrateVault = function (data) { return Core.normalizeVault(oldMigrateVault(data)); };
+  if (vault) vault = Core.normalizeVault(vault);
+
+  window.moduleView = function (key) {
+    if (key === 'legacy') return window.legacyView();
+    const definition = domains[key];
+    if (!definition) return '<section class="panel empty-state"><h3>未找到该领域</h3></section>';
+    const records = items().filter(item => Core.belongsToDomain(item, key)).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const insight = window.domainWorkspace(key, records);
+    const related = projects().filter(p => (p.domainIds || []).includes(key));
+    const relatedHtml = related.length ? '<section class="x3-section"><div class="x3-section-head"><div><h2>关联项目</h2><p>同一项目可同时服务多个生活领域</p></div></div><div class="x3-project-list">' + related.map(p =>
+      '<button class="x3-project-row" data-x2-action="project-open" data-id="' + esc(p.id) + '"><span><b>' + esc(p.name) + '</b><small>' + esc(p.goal || p.description || '尚未填写目标') + '</small></span><i>›</i></button>'
+    ).join('') + '</div></section>' : '';
+    return '<div class="x3-domain-head"><div><p class="eyebrow">PERSONAL DOMAIN / ' + esc(definition.name.toUpperCase()) + '</p><h1>' + esc(definition.icon) + ' ' + esc(definition.name) + '</h1><p>' + esc(definition.desc) + '</p></div><button class="primary" data-action="quick" data-domain="' + esc(key) + '">＋ 记录</button></div>' +
+      '<div class="x3-domain-meta"><span>' + records.length + ' 条相关记录</span><span>跨领域关联 · 统一检索</span></div>' + insight + relatedHtml +
+      '<div class="x3-section"><div class="x3-section-head"><div><h2>最近记录</h2><p>一条记录可以同时出现在多个领域，不重复保存</p></div><button class="text-link" data-view="records">全部记录 →</button></div>' +
+      (records.length ? '<div class="data-list">' + records.slice(0, 30).map(window.itemRow).join('') + '</div>' :
+        '<div class="panel empty-state"><div class="empty-symbol">' + esc(definition.icon) + '</div><h3>还没有' + esc(definition.cn) + '记录</h3><p>' + esc(window.domainPrompt(key)) + '</p><button class="primary" data-action="quick" data-domain="' + esc(key) + '">开始记录</button></div>') + '</div>';
+  };
+
+  window.homeView = function () {
+    const list = items(), ps = projects(), docs = documents();
+    const summary = Core.summarize(list, ps, docs);
+    const tasks = list.filter(x => (x.type === 'task' || x.type === 'reminder') && !x.done).sort((a, b) => String(a.dueAt || a.date || '9999').localeCompare(String(b.dueAt || b.date || '9999')));
+    const pending = list.filter(x => x.triageStatus === 'pending');
+    const recent = list.slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 6);
+    const dateText = new Date().toLocaleDateString('zh-CN', { weekday: 'long', month: 'long', day: 'numeric' });
+    const taskRows = tasks.slice(0, 3).map(x =>
+      '<button class="x3-focus-row" data-x2-action="record-open" data-id="' + esc(x.id) + '"><span class="x3-focus-mark"></span><span><b>' + esc(window.itemLabel(x)) + '</b><small>' + esc(window.domainName(x.domain)) + ' · ' + esc(x.date || '未设日期') + '</small></span><i>›</i></button>'
+    ).join('');
+    const projectRows = ps.filter(p => p.status !== 'completed').slice(0, 3).map(p => {
+      const count = list.filter(x => x.projectId === p.id).length;
+      return '<button class="x3-project-row" data-x2-action="project-open" data-id="' + esc(p.id) + '"><span><b>' + esc(p.name) + '</b><small>' + esc(p.goal || p.description || '项目尚未设置目标') + '</small></span><em>' + count + ' 条记录</em><i>›</i></button>';
+    }).join('');
+    return '<div class="x3-home"><header class="x3-welcome"><div><p class="eyebrow">XUCHENG · PERSONAL LIFE OS</p><h1>生活有序，从容开始。</h1><p>先记录，再整理；先关注重要的事，其余慢慢来。</p></div><time>' + esc(dateText) + '</time></header>' +
+      '<section class="x3-overview"><div class="x3-overview-copy"><span class="x3-overline">TODAY OVERVIEW</span><h2>今天的生活概览</h2><p>以下内容来自当前空间的实际记录，不生成虚构评分。</p><div class="x3-overview-actions"><button class="primary" data-action="quick">＋ 快速记录</button><button class="secondary" data-view="inbox">打开收件箱</button></div></div>' +
+      '<div class="x3-overview-metrics"><button data-view="inbox"><b>' + summary.pending + '</b><small>待整理</small></button><button data-view="inbox"><b>' + summary.openTasks + '</b><small>待办与提醒</small></button><button data-view="projects"><b>' + summary.activeProjects + '</b><small>进行中项目</small></button><button data-view="documents"><b>' + summary.documents + '</b><small>资料文件</small></button></div></section>' +
+      '<div class="x3-two-col"><section class="panel x3-panel"><div class="x3-section-head"><div><h2>今天值得留意</h2><p>按日期排列的未完成事项</p></div><button class="text-link" data-view="inbox">全部 →</button></div>' +
+      (taskRows || '<div class="x3-empty">当前没有待处理事项。给自己留一点余地。</div>') + '</section><section class="panel x3-panel"><div class="x3-section-head"><div><h2>正在推进</h2><p>由项目承载的长期目标</p></div><button class="text-link" data-view="projects">全部 →</button></div>' +
+      (projectRows || '<div class="x3-empty">还没有进行中的项目。可以从一个具体目标开始。</div>') + '</section></div>' +
+      (pending.length ? '<section class="x3-inbox-hint"><div><b>有 ' + pending.length + ' 条记录等待整理</b><small>不必在输入时完成分类，稍后在收件箱确认即可。</small></div><button class="secondary" data-view="inbox">去整理 →</button></section>' : '') +
+      '<section class="x3-section"><div class="x3-section-head"><div><h2>生活领域</h2><p>七个领域共享同一套记录、项目和文件体系</p></div></div><div class="x3-domains">' + Object.keys(domains).map(window.cardDomain).join('') + '</div></section>' +
+      '<section class="x3-section"><div class="x3-section-head"><div><h2>最近记录</h2><p>所有信息可从原始记录继续追溯</p></div><button class="text-link" data-view="records">全部记录 →</button></div>' +
+      (recent.length ? window.timelineMarkup(recent) : '<div class="panel x3-empty">还没有记录。点击底部中央的“记录”即可开始。</div>') + '</section></div>';
+  };
+
+  window.inboxView = function () {
+    const list = items();
+    const pending = list.filter(x => x.triageStatus === 'pending').sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const tasks = list.filter(x => (x.type === 'task' || x.type === 'reminder') && !x.done).sort((a, b) => String(a.dueAt || a.date || '9999').localeCompare(String(b.dueAt || b.date || '9999')));
+    const pendingHtml = pending.map(x =>
+      '<article class="x3-triage-card"><div class="x3-triage-copy"><b>' + esc(window.itemLabel(x)) + '</b><small>' + esc(x.date || '') + ' · ' + esc(Core.itemDomains(x).map(k => domains[k] ? domains[k].name : k).join('、')) + '</small><p>' + esc(x.triageReason || '分类信息不足') + '</p></div><div class="x3-triage-actions"><button class="secondary" data-x3-action="triage-edit" data-id="' + esc(x.id) + '">检查</button><button class="secondary" data-x3-action="triage-confirm" data-id="' + esc(x.id) + '">确认归档</button><button class="primary" data-x3-action="triage-task" data-id="' + esc(x.id) + '">转为待办</button></div></article>'
+    ).join('');
+    return '<div class="view-header"><div><p class="eyebrow">INBOX & ACTIONS</p><h1>收件箱</h1><p>先把信息放进来，再决定归属和下一步。不会强迫你在记录时完成整理。</p></div><button class="primary" data-action="quick">＋ 快速记录</button></div>' +
+      '<section class="x3-section"><div class="x3-section-head"><div><h2>待整理</h2><p>未明确分类或需要你确认的记录</p></div><span class="pill">' + pending.length + ' 条</span></div>' +
+      (pendingHtml || '<div class="panel x3-empty">没有待整理记录。新记录会先按本地规则归类，低置信内容会留在这里等待确认。</div>') + '</section>' +
+      '<section class="x3-section"><div class="x3-section-head"><div><h2>待办与提醒</h2><p>只显示当前空间尚未完成的事项</p></div><span class="pill">' + tasks.length + ' 项</span></div>' +
+      (tasks.length ? '<div class="data-list">' + tasks.slice(0, 50).map(window.itemRow).join('') + '</div>' : '<div class="panel x3-empty">没有未完成的待办事项。</div>') + '</section>';
+  };
+
+  function clearSensitiveUi() {
+    ['x2PasswordUnlock', 'x2PasswordEdit'].forEach(id => { const dialog = $('#' + id); if (dialog && dialog.open) dialog.close(); });
+    ['x2Master', 'x2Confirm', 'x2Secret'].forEach(id => { const field = $('#' + id); if (field) field.value = ''; });
+    const fields = document.querySelectorAll('#x2PasswordEdit input, #x2PasswordEdit textarea');
+    fields.forEach(field => { if (field.type !== 'checkbox' && field.type !== 'hidden') field.value = ''; });
+    const toggle = $('#x2ShowSecret'); if (toggle) toggle.checked = false;
+    const secret = $('#x2Secret'); if (secret) secret.type = 'password';
+  }
+  window.XuchengClearSensitiveUi = clearSensitiveUi;
+  const oldLock = window.lock;
+  window.lock = function () { clearSensitiveUi(); oldLock(); };
+  document.addEventListener('visibilitychange', function () { if (document.hidden) clearSensitiveUi(); });
+  window.addEventListener('pagehide', clearSensitiveUi);
+
+  function openX2Action(action, id) {
+    const trigger = document.createElement('button');
+    trigger.type = 'button'; trigger.hidden = true;
+    trigger.setAttribute('data-x2-action', action); trigger.setAttribute('data-id', id);
+    document.body.appendChild(trigger); trigger.click(); trigger.remove();
+  }
+  document.addEventListener('click', async function (event) {
+    const action = event.target.closest('[data-x3-action]');
+    if (!action) return;
+    const id = action.dataset.id, item = (vault.items || []).find(x => x.id === id);
+    if (!item) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (action.dataset.x3Action === 'triage-edit') { openX2Action('record-edit', id); return; }
+    if (action.dataset.x3Action === 'triage-confirm') {
+      item.triageStatus = 'filed'; item.triageReason = ''; item.triageUpdatedAt = new Date().toISOString();
+    } else if (action.dataset.x3Action === 'triage-task') {
+      item.type = 'task'; item.done = false; item.triageStatus = 'filed'; item.triageReason = '';
+      item.triageUpdatedAt = new Date().toISOString(); item.priority = item.priority || 'normal';
+    }
+    await window.persist(); window.render();
+    window.toast(action.dataset.x3Action === 'triage-task' ? '已转为待办' : '已归档');
+  }, true);
+
+  const searchDialog = document.createElement('dialog');
+  searchDialog.id = 'x3SearchDialog'; searchDialog.className = 'x3-search-dialog';
+  searchDialog.innerHTML = '<div class="x3-search-head"><div><p class="eyebrow">SEARCH YOUR LIFE</p><h2>全局搜索</h2></div><button type="button" class="icon-btn" id="x3SearchClose" aria-label="关闭">×</button></div><input id="x3SearchInput" type="search" autocomplete="off" placeholder="搜索记录、项目、文件或交接资料"><p class="x3-search-hint">不会搜索密码保险库中的秘密内容。</p><div id="x3SearchResults" class="x3-search-results"><div class="x3-empty">输入关键词，跨领域查找你的资料。</div></div>';
+  document.body.appendChild(searchDialog);
+  function renderSearch(query) {
+    const target = $('#x3SearchResults'); if (!target) return;
+    if (!query.trim()) { target.innerHTML = '<div class="x3-empty">输入关键词，跨领域查找你的资料。</div>'; return; }
+    const results = Core.search(vault, query, spaceId());
+    target.innerHTML = results.length ? results.map(x =>
+      '<button class="x3-search-result" data-v3-kind="' + esc(x.kind) + '" data-id="' + esc(x.id) + '"><span class="x3-search-kind">' +
+      esc(({ record: '记录', project: '项目', document: '文件', legacy: '交接' })[x.kind]) + '</span><span class="x3-search-copy"><b>' +
+      esc(x.title) + '</b><small>' + esc(x.subtitle) + '</small></span><i>›</i></button>'
+    ).join('') : '<div class="x3-empty">没有找到匹配内容。</div>';
+  }
+  function showSearch() {
+    if (!vault) return;
+    if (!searchDialog.open) searchDialog.showModal();
+    $('#x3SearchInput').value = ''; renderSearch('');
+    setTimeout(() => $('#x3SearchInput').focus(), 40);
+  }
+  if ($('#globalSearchBtn')) $('#globalSearchBtn').addEventListener('click', showSearch);
+  $('#x3SearchClose').addEventListener('click', () => searchDialog.close());
+  $('#x3SearchInput').addEventListener('input', event => renderSearch(event.target.value));
+  searchDialog.addEventListener('click', event => {
+    if (event.target === searchDialog) { searchDialog.close(); return; }
+    const result = event.target.closest('[data-v3-kind]');
+    if (!result) return;
+    const kind = result.dataset.v3Kind, id = result.dataset.id;
+    searchDialog.close();
+    const views = { record: 'records', project: 'projects', document: 'documents', legacy: 'legacy' };
+    window.setView(views[kind]);
+    const actions = { record: 'record-open', project: 'project-open', document: 'doc-open', legacy: 'legacy-open' };
+    setTimeout(() => openX2Action(actions[kind], id), 0);
+  });
+  window.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); showSearch(); }
+  });
+  if ($('#dockDomains')) $('#dockDomains').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+})();

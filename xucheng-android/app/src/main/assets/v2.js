@@ -150,7 +150,7 @@ document.addEventListener('click',e=>{
  if(act==='group-add'){addProjectGroup();e.stopImmediatePropagation();}
  if(act==='group-edit'){const g=groups().find(x=>x.id===id);if(g){const name=prompt('修改项目组名称',g.name);if(name?.trim()){g.name=name.trim();g.updatedAt=iso();window.persist().then(window.render);}}e.stopImmediatePropagation();}
  if(act==='group-delete'){const g=groups().find(x=>x.id===id);if(g&&confirm('删除项目组“'+g.name+'”？其中项目会移至未分组，不会删除项目本身。')){vault.projects.forEach(p=>{if(p.groupId===id)p.groupId=null;});vault.projectGroups=vault.projectGroups.filter(x=>x.id!==id);window.persist().then(window.render);}e.stopImmediatePropagation();}
- if(act==='project-node'){const name=prompt('目录或阶段名称');if(name?.trim()){vault.projectNodes.push({id:uid(),spaceId:space(),projectId:id,parentId:null,nodeType:confirm('创建为阶段？取消则为普通目录。')?'phase':'folder',name:name.trim(),parentId:projectNodeParentId,createdAt:iso()});projectNodeParentId=null;window.persist().then(window.render);}e.stopImmediatePropagation();}
+ if(act==='project-node'){const name=prompt('目录或阶段名称');if(name?.trim()){vault.projectNodes.push({id:uid(),spaceId:space(),projectId:id,parentId:projectNodeParentId,nodeType:confirm('创建为阶段？取消则为普通目录。')?'phase':'folder',name:name.trim(),createdAt:iso()});projectNodeParentId=null;window.persist().then(window.render);}e.stopImmediatePropagation();}
  if(act==='project-node-select'){projectNodeParentId=id;window.render();notify('已选中目录，可继续创建子目录或阶段');e.stopImmediatePropagation();}
  if(act==='project-task'||act==='project-note'){const text=prompt(act==='project-task'?'行动事项名称':'项目进展');if(text?.trim()){const p=projectOf(id),it=window.addItem({text:text.trim(),domain:p.domainIds?.[0]||'general',domains:p.domainIds||['general'],type:act==='project-task'?'task':'note',date:today()});if(it){it.projectId=id;window.persist().then(window.render);}}e.stopImmediatePropagation();}
  if(act==='password-unlock'){openPwUnlock();e.stopImmediatePropagation();}
@@ -164,7 +164,7 @@ document.addEventListener('click',e=>{
  if(act==='doc-import-record'){window.__xuchengImportRecord=id;window.__xuchengImportProject=null;importDocuments();e.stopImmediatePropagation();}
  if(act==='doc-export'){exportDocs();e.stopImmediatePropagation();}
  if(act==='doc-import-bundle'){if(window.AndroidBridge?.importDocumentBundle)window.AndroidBridge.importDocumentBundle();else notify('原始文件包恢复仅支持 Android 版');e.stopImmediatePropagation();}
- if(act==='folder-add'){const name=prompt('目录名称');if(name?.trim()){vault.documentFolders.push({id:uid(),spaceId:space(),name:name.trim(),parentId:null,createdAt:iso()});window.persist().then(window.render);}e.stopImmediatePropagation();}
+ if(act==='folder-add'){const name=prompt('目录名称');if(name?.trim()){vault.documentFolders.push({id:uid(),spaceId:space(),name:name.trim(),parentId:documentFolder==='all'?'root':documentFolder,createdAt:iso()});window.persist().then(window.render);}e.stopImmediatePropagation();}
  if(act==='folder-filter'){documentFolder=id;recycle=false;window.render();e.stopImmediatePropagation();}
  if(act==='doc-recycle'){recycle=true;documentFolder='all';window.render();e.stopImmediatePropagation();}
  if(act==='doc-open'){openDoc(id);e.stopImmediatePropagation();}

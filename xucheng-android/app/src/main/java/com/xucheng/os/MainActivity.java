@@ -62,6 +62,10 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
         webView.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                return !"https".equals(uri.getScheme()) || !APP_HOST.equals(uri.getHost());
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (!"https".equals(uri.getScheme()) || !APP_HOST.equals(uri.getHost())) return blocked();
@@ -329,18 +333,20 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         java.io.File[] files = dir.listFiles((d, name) -> name.equals(id) || name.startsWith(id + "."));
         return files == null || files.length == 0 ? null : files[0];
     }
-    private void updateDocumentIndexFile(String json) {
+    private synchronized void updateDocumentIndexFile(String json) {
         if (json == null || json.length() > 5_000_000) return;
+        java.io.File target = new java.io.File(getFilesDir(), "xucheng-documents-index.json");
+        android.util.AtomicFile atomic = new android.util.AtomicFile(target);
+        java.io.FileOutputStream out = null;
         try {
-            java.io.File target = new java.io.File(getFilesDir(), "xucheng-documents-index.json");
-            java.io.File temp = new java.io.File(getFilesDir(), "xucheng-documents-index.tmp");
-            try (java.io.FileOutputStream out = new java.io.FileOutputStream(temp)) {
-                out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                out.getFD().sync();
-            }
-            if (target.exists()) target.delete();
-            temp.renameTo(target);
-        } catch (Exception e) { android.util.Log.w("XUCHENG", "Document index update failed"); }
+            out = atomic.startWrite();
+            out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.getFD().sync();
+            atomic.finishWrite(out);
+        } catch (Exception e) {
+            if (out != null) atomic.failWrite(out);
+            android.util.Log.w("XUCHENG", "Document index update failed", e);
+        }
     }
     private void beginPickDocuments() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);

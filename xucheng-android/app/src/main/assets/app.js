@@ -47,7 +47,7 @@ function lock(){for(const d of document.querySelectorAll('dialog[open]'))d.close
 function addItem({text,domain='general',domains:domainList=null,tags=[],type='note',date=today(),time='',dueAt=null,amount=null,metadata={},priority='normal'}){
  if(!text.trim())return null;
  const ds=[...new Set((domainList&&domainList.length?domainList:[domain]).filter(Boolean))];
- const item={id:crypto.randomUUID(),spaceId:activeSpaceId,text:text.trim(),domain:ds[0]||'general',domains:ds,tags:[...new Set(tags)],type,date,time,amount:amount==null||amount===''?null:Number(amount),metadata,priority,createdAt:new Date().toISOString(),done:false,doneAt:null,completionReply:'',completionHistory:[],updatedAt:new Date().toISOString(),read:false,dueAt:dueAt||null};
+ const item={id:crypto.randomUUID(),spaceId:activeSpaceId,text:text.trim(),domain:ds[0]||'general',domains:ds,tags:[...new Set(tags)],type,date,time,amount:amount==null||amount===''?null:Number(amount),metadata,priority,createdAt:new Date().toISOString(),done:false,doneAt:null,completionReply:'',completionHistory:[],updatedAt:new Date().toISOString(),read:false,dueAt:dueAt||null,triageStatus:((ds.length===1&&ds[0]==='general')||/低置信/.test(metadata.confidence||''))?'pending':'filed',triageReason:((ds.length===1&&ds[0]==='general')||/低置信/.test(metadata.confidence||''))?'分类信息不足':''};
  if((type==='task'||type==='reminder')&&!item.dueAt&&date&&time)item.dueAt=`${date}T${time}:00`;
  vault.items.unshift(item);
  persist().then(()=>{render();toast('已安全保存到本地')});
