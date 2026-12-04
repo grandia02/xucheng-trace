@@ -140,6 +140,7 @@
     const views = { record: 'records', project: 'projects', document: 'documents', legacy: 'legacy', asset: 'assets' };
     window.setView(views[kind]);
     const actions = { record: 'record-open', project: 'project-open', document: 'doc-open', legacy: 'legacy-open' };
+    if (kind === 'asset') { setTimeout(() => openAssetDialog(id), 0); return; }
     setTimeout(() => openX2Action(actions[kind], id), 0);
   });
   window.addEventListener('keydown', event => {
