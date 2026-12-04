@@ -584,48 +584,21 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         voiceThread.start();
     }
 
-    private void copySherpaAssetIfMissing(String assetPath, java.io.File target) throws Exception {
-        if (target.isFile() && target.length() > 0) return;
-        java.io.File parent = target.getParentFile();
-        if (parent != null && !parent.exists()) parent.mkdirs();
-        try (java.io.InputStream in = getAssets().open(assetPath);
-             java.io.FileOutputStream out = new java.io.FileOutputStream(target)) {
-            byte[] buffer = new byte[65536]; int n;
-            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
-            out.getFD().sync();
-        }
-    }
-
-    private synchronized void ensureSherpaRecognizer() throws Exception {
+    private synchronized void ensureSherpaRecognizer() {
         if (sherpaRecognizer != null) return;
-        java.io.File modelDir = new java.io.File(getFilesDir(), "sherpa-zh");
-        java.io.File encoder = new java.io.File(modelDir, "encoder.onnx");
-        java.io.File decoder = new java.io.File(modelDir, "decoder.onnx");
-        java.io.File joiner = new java.io.File(modelDir, "joiner.onnx");
-        java.io.File tokens = new java.io.File(modelDir, "tokens.txt");
-        copySherpaAssetIfMissing("sherpa-zh/encoder.onnx", encoder);
-        copySherpaAssetIfMissing("sherpa-zh/decoder.onnx", decoder);
-        copySherpaAssetIfMissing("sherpa-zh/joiner.onnx", joiner);
-        copySherpaAssetIfMissing("sherpa-zh/tokens.txt", tokens);
-        com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig transducer =
-            com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig.builder()
-                .setEncoder(encoder.getAbsolutePath())
-                .setDecoder(decoder.getAbsolutePath())
-                .setJoiner(joiner.getAbsolutePath())
-                .build();
-        com.k2fsa.sherpa.onnx.OnlineModelConfig model =
-            com.k2fsa.sherpa.onnx.OnlineModelConfig.builder()
-                .setTransducer(transducer)
-                .setTokens(tokens.getAbsolutePath())
-                .setModelType("zipformer")
-                .setNumThreads(2)
-                .setDebug(false)
-                .build();
-        com.k2fsa.sherpa.onnx.OnlineRecognizerConfig config =
-            com.k2fsa.sherpa.onnx.OnlineRecognizerConfig.builder()
-                .setOnlineModelConfig(model)
-                .build();
-        sherpaRecognizer = new com.k2fsa.sherpa.onnx.OnlineRecognizer(config);
+        String modelDir = "sherpa-zh";
+        com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig transducer = new com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig();
+        transducer.setEncoder(modelDir + "/encoder.onnx");
+        transducer.setDecoder(modelDir + "/decoder.onnx");
+        transducer.setJoiner(modelDir + "/joiner.onnx");
+        com.k2fsa.sherpa.onnx.OnlineModelConfig model = new com.k2fsa.sherpa.onnx.OnlineModelConfig();
+        model.setTransducer(transducer);
+        model.setTokens(modelDir + "/tokens.txt");
+        model.setModelType("zipformer");
+        model.setDebug(false);
+        com.k2fsa.sherpa.onnx.OnlineRecognizerConfig config = new com.k2fsa.sherpa.onnx.OnlineRecognizerConfig();
+        config.setModelConfig(model);
+        sherpaRecognizer = new com.k2fsa.sherpa.onnx.OnlineRecognizer(getAssets(), config);
     }
 
     private void runSherpaRecognition() {
@@ -645,7 +618,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             );
             if (voiceAudioRecord.getState() != android.media.AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("无法初始化麦克风");
             voiceAudioRecord.startRecording();
-            stream = sherpaRecognizer.createStream();
+            stream = sherpaRecognizer.createStream("");
             js("XuchengVoiceState", "listening", "");
             short[] pcm = new short[1600];
             StringBuilder result = new StringBuilder();
