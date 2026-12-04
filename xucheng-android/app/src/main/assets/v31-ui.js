@@ -268,7 +268,7 @@ document.addEventListener('click',async e=>{
  }catch(err){toast(err.message||'操作失败')}
 },true);
 document.addEventListener('input',e=>{
- const m=e.target.dataset?.x31Filter;if(!m||!vault)return;state.filters[m]=e.target.value;
+ const m=e.target.dataset?.x31Filter;if(!m||!vault||e.isComposing)return;state.filters[m]=e.target.value;
  const c=C.schema(vault,m,state.tabs[m]),target=document.getElementById('x31Rows-'+m);if(!target||!c)return;
  const q=state.filters[m].trim().toLowerCase(),rows=objRows(m,c.id).filter(o=>!q||[objectName(o),...Object.values(o.data||{})].join(' ').toLowerCase().includes(q));
  target.innerHTML=rows.map(o=>objectSummary(m,c,o)).join('')||empty('未找到对象')

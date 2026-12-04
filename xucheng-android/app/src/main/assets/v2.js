@@ -77,10 +77,68 @@ function projectsView(){const ps=projects(),gs=groups();return `<div class="view
 function projectNodeDepth(node){let d=0,p=node?.parentId,seen=new Set();while(p&&!seen.has(p)){seen.add(p);const n=vault.projectNodes.find(x=>x.id===p);if(!n)break;d++;p=n.parentId;}return Math.min(d,6);}
 function projectWorkspace(){const p=projectOf(projectId);if(!p)return projectsView();const rec=currentItems().filter(x=>x.projectId===p.id).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))),files=docs().filter(x=>x.projectId===p.id),nodes=vault.projectNodes.filter(x=>x.projectId===p.id&&!x.deletedAt);return `<div class="view-header"><div><p class="eyebrow">PROJECT WORKSPACE</p><h1>${esc(p.name)}</h1><p>${esc(p.goal||p.description||'尚未设置项目目标')}</p></div><div><button class="secondary" data-x2-action="project-edit" data-id="${esc(p.id)}">编辑项目</button> <button class="primary" data-x2-action="project-task" data-id="${esc(p.id)}">＋ 行动</button></div></div><div class="x2-workspace"><section class="panel"><div class="panel-head"><h3>目录与阶段</h3><button class="text-link" data-x2-action="project-node" data-id="${esc(p.id)}">＋ 新建目录</button></div>${nodes.map(n=>`<div class="x2-node ${projectNodeParentId===n.id?'active':''}" style="padding-left:${10+projectNodeDepth(n)*16}px" data-x2-action="project-node-select" data-id="${esc(n.id)}">▱ ${esc(n.name)} <small>${esc(n.nodeType)}</small></div>`).join('')||'<p class="empty-hint">还没有目录或阶段</p>'}</section><section class="panel"><div class="panel-head"><h3>项目记录</h3><button class="text-link" data-x2-action="project-note" data-id="${esc(p.id)}">＋ 写日志</button></div>${rec.map(window.itemRow).join('')||'<p class="empty-hint">尚无项目记录</p>'}</section></div><section class="panel"><div class="panel-head"><h3>项目文件</h3><button class="text-link" data-x2-action="doc-import-project" data-id="${esc(p.id)}">＋ 添加文件</button></div>${files.map(documentCard).join('')||'<p class="empty-hint">尚无关联文件</p>'}</section>`;}
 function openProjectForm(id){ensureDialogs();const p=projectOf(id)||{};$('#x2ProjectHeading').textContent=id?'编辑项目':'新建项目';$('#x2ProjectId').value=id||'';$('#x2ProjectName').value=p.name||'';$('#x2Group').innerHTML='<option value="">未分组</option>'+groups().map(g=>`<option value="${esc(g.id)}" ${p.groupId===g.id?'selected':''}>${esc(g.name)}</option>`).join('');checkboxes('x2ProjectDomains',p.domainIds||[]);$('#x2Goal').value=p.goal||'';$('#x2Description').value=p.description||'';$('#x2Start').value=p.startAt||today();$('#x2Due').value=p.dueAt||'';$('#x2Status').value=p.status||'active';$('#x2ProjectEdit').showModal();}
-function addProjectGroup(){const name=prompt('项目组名称');if(!name?.trim())return;vault.projectGroups.unshift({id:uid(),spaceId:space(),name:name.trim(),createdAt:iso(),updatedAt:iso()});window.persist().then(window.render);}
-function projectNode(id){const name=prompt('目录或阶段名称');if(!name?.trim())return;const phase=confirm('确定创建为“阶段”吗？取消则创建普通目录。');vault.projectNodes.push({id:uid(),spaceId:space(),projectId:id,nodeType:phase?'phase':'folder',name:name.trim(),order:Date.now(),createdAt:iso()});window.persist().then(window.render);}
-function projectTask(id){const text=prompt('行动事项名称');if(!text?.trim())return;const p=projectOf(id),it=window.addItem({text:text.trim(),domain:p.domainIds?.[0]||'general',domains:p.domainIds||['general'],type:'task',date:today()});if(it){it.projectId=id;window.persist().then(window.render);}}
-function projectNote(id){const text=prompt('项目进展');if(!text?.trim())return;const p=projectOf(id),it=window.addItem({text:text.trim(),domain:p.domainIds?.[0]||'general',domains:p.domainIds||['general'],type:'note',date:today()});if(it){it.projectId=id;window.persist().then(window.render);}}
+
+let routineOwner=null;
+function routineInput(title,fields,onSave){
+ const owner=vault,ownerSpace=space();if(!owner)return;
+ let d=$('#x311RoutineDialog');
+ if(!d){d=document.createElement('dialog');d.id='x311RoutineDialog';d.className='modal x31-dialog';document.body.appendChild(d);d.addEventListener('close',()=>{routineOwner=null;d.innerHTML=''});}
+ const token={owner,ownerSpace};routineOwner=token;
+ d.innerHTML='<form id="x311RoutineForm"><div class="modal-head"><h2>'+esc(title)+'</h2><button type="button" class="icon-btn" data-routine-cancel aria-label="关闭">×</button></div>'+fields.map(f=>'<label>'+esc(f.label)+(f.required?'':' <small>选填</small>')+(f.options?'<select data-routine-field="'+esc(f.key)+'">'+f.options.map(o=>'<option value="'+esc(o.value)+'" '+(o.value===f.value?'selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select>':f.multiline?'<textarea data-routine-field="'+esc(f.key)+'" rows="4" maxlength="4000" '+(f.required?'required':'')+'>'+esc(f.value||'')+'</textarea>':'<input data-routine-field="'+esc(f.key)+'" type="'+(f.type||'text')+'" value="'+esc(f.value||'')+'" '+(f.required?'required':'')+' maxlength="240" autocomplete="off">')+'</label>').join('')+'<div class="modal-actions"><button type="button" class="secondary" data-routine-cancel>取消</button><button type="submit" class="primary">保存</button></div></form>';
+ const form=d.querySelector('form'),submit=form.querySelector('button[type="submit"]');
+ for(const b of d.querySelectorAll('[data-routine-cancel]'))b.onclick=()=>{if(!submit.disabled)d.close()};
+ form.onsubmit=async e=>{e.preventDefault();if(submit.disabled||routineOwner!==token||vault!==owner||space()!==ownerSpace)return;
+ const data={};for(const f of form.querySelectorAll('[data-routine-field]'))data[f.dataset.routineField]=f.value.trim();
+ if(fields.some(f=>f.required&&!data[f.key])){notify('请填写必填内容');return;}
+ submit.disabled=true;
+ try{await onSave(data,owner);if(vault===owner){d.close();window.render();notify('已保存');}}
+ catch(err){if(vault===owner)notify(err.message||'保存失败，请重试');}
+ finally{submit.disabled=false;}
+ };
+ if(!d.open)d.showModal();
+ d.querySelector('textarea,input:not([type=date]):not([type=time])')?.focus();
+}
+async function routineCommit(owner,key,next){
+ const previous=owner[key];owner[key]=next;
+ try{await window.persist();}catch(e){if(vault===owner)owner[key]=previous;throw e}
+}
+function routineGroup(id){
+ const g=id?groups().find(x=>x.id===id):null;if(id&&!g)return;
+ routineInput(g?'修改项目组':'新建项目组',[{key:'name',label:'项目组名称',required:true,value:g?.name}],async(data,owner)=>{
+ const at=iso(),next=g?owner.projectGroups.map(x=>x.id===id?{...x,name:data.name,updatedAt:at}:x):[{id:uid(),spaceId:space(),name:data.name,createdAt:at,updatedAt:at},...owner.projectGroups];
+ await routineCommit(owner,'projectGroups',next);
+ });
+}
+function routineNode(id){
+ const p=projectOf(id);if(!p)return;
+ const parent=projectNodeParentId,validParent=(vault.projectNodes||[]).find(x=>x.id===parent&&x.projectId===id&&!x.deletedAt);
+ routineInput('新建'+(validParent?'子目录 / 阶段':'目录 / 阶段'),[{key:'name',label:'名称',required:true},{key:'kind',label:'类型',value:'folder',options:[{value:'folder',label:'普通目录'},{value:'phase',label:'项目阶段'}]}],async(data,owner)=>{
+ await routineCommit(owner,'projectNodes',[...owner.projectNodes,{id:uid(),spaceId:space(),projectId:id,parentId:validParent?.id||null,nodeType:data.kind,name:data.name,order:Date.now(),createdAt:iso()}]);
+ projectNodeParentId=null;
+ });
+}
+function routineFolder(){
+ const parent=documentFolder==='all'?'root':documentFolder;
+ routineInput('新建文件目录',[{key:'name',label:'目录名称',required:true}],async(data,owner)=>{
+ await routineCommit(owner,'documentFolders',[...owner.documentFolders,{id:uid(),spaceId:space(),name:data.name,parentId:parent,createdAt:iso()}]);
+ });
+}
+function routineProjectRecord(id,type){
+ const p=projectOf(id);if(!p)return;
+ const fields=[{key:'text',label:type==='task'?'行动事项':'项目进展',required:true,multiline:true}];
+ if(type==='task')fields.push({key:'date',label:'完成期限',type:'date'},{key:'time',label:'时间',type:'time'},{key:'priority',label:'优先级',value:'normal',options:[{value:'normal',label:'普通'},{value:'high',label:'重要'},{value:'urgent',label:'紧急'}]});
+ routineInput((type==='task'?'添加行动':'记录进展')+' · '+p.name,fields,async(data,owner)=>{
+ const ds=p.domainIds?.length?[...new Set(p.domainIds)]:['general'],at=iso(),day=data.date||today();
+ if(type==='task'&&data.time&&!data.date)throw Error('请选择完成期限日期');
+ const item={id:uid(),spaceId:space(),projectId:id,text:data.text,domain:ds[0],domains:ds,tags:[],type,date:day,time:data.time||'',dueAt:type==='task'&&(data.date||data.time)?day+'T'+(data.time||owner.preferences?.reminders?.defaultTime||'09:00')+':00':null,amount:null,metadata:{source:'project-workspace'},priority:data.priority||'normal',createdAt:at,updatedAt:at,done:false,doneAt:null,completionReply:'',completionHistory:[],read:false,triageStatus:'filed',triageReason:''};
+ await routineCommit(owner,'items',[item,...owner.items]);
+ });
+}
+
+function addProjectGroup(){routineGroup();}
+function projectNode(id){routineNode(id);}
+function projectTask(id){routineProjectRecord(id,'task');}
+function projectNote(id){routineProjectRecord(id,'note');}
 function passwordView(){if(passwordEntries===null)return `<div class="view-header"><div><p class="eyebrow">PRIVATE CREDENTIAL VAULT</p><h1>密码管理器</h1><p>独立加密保险库，账号密码不会以明文保存在主数据中。</p></div></div><section class="panel x2-locked"><h2>${vault.passwordVault?'密码保险库已锁定':'创建独立密码保险库'}</h2><p>采用 PBKDF2-HMAC-SHA256 600,000 次迭代与 AES-256-GCM。请设置至少 14 位独立主密码；遗忘后无法恢复。</p><button class="primary" data-x2-action="password-unlock">${vault.passwordVault?'解锁保险库':'创建保险库'}</button></section>`;
 const q=(window.passwordSearch||'').toLowerCase(),rows=passwordEntries.filter(x=>!q||[x.title,x.username,x.url,...(x.tags||[])].join(' ').toLowerCase().includes(q));return `<div class="view-header"><div><p class="eyebrow">PRIVATE CREDENTIAL VAULT</p><h1>密码管理器</h1><p>${passwordEntries.length} 条凭据 · 独立加密 · 离开应用即锁定</p></div><div><button class="secondary" data-x2-action="password-lock">锁定</button> <button class="primary" data-x2-action="password-add">＋ 添加凭据</button></div></div><div class="x2-toolbar"><input id="x2PasswordSearch" placeholder="搜索名称、账号、网址" value="${esc(window.passwordSearch||'')}"><span class="pill">${rows.length} 条</span></div><div class="x2-grid">${rows.map(e=>`<article class="panel x2-password-card"><div class="x2-pass-head"><span class="pill">${esc(e.category||'login')}</span><button class="text-link" data-x2-action="password-edit" data-id="${esc(e.id)}">编辑</button></div><h3>${esc(e.title)}</h3><p>${esc(e.username||'未填写用户名')}</p><small>${esc(e.url||'')}</small><div class="x2-secret"><code>${reveal.has(e.id)?esc(e.secret):'••••••••••••••••'}</code><button class="secondary" data-x2-action="password-reveal" data-id="${esc(e.id)}">${reveal.has(e.id)?'隐藏':'显示'}</button><button class="secondary" data-x2-action="password-copy" data-id="${esc(e.id)}">复制</button></div><div class="x2-pass-foot"><small>${esc((e.tags||[]).join(' · '))}</small><button class="text-link" data-x2-action="password-delete" data-id="${esc(e.id)}">删除</button></div></article>`).join('')||'<div class="panel empty-state">没有匹配的凭据</div>'}</div>`;}
 function openPasswordForm(id){ensureDialogs();const e=passwordEntries.find(x=>x.id===id)||{};$('#x2PasswordHeading').textContent=id?'编辑凭据':'添加凭据';$('#x2PasswordId').value=id||'';$('#x2PasswordName').value=e.title||'';$('#x2PasswordCategory').value=e.category||'login';$('#x2PasswordUrl').value=e.url||'';$('#x2Username').value=e.username||'';$('#x2Secret').value=e.secret||'';$('#x2Secret').type='password';$('#x2ShowSecret').checked=false;$('#x2PasswordNotes').value=e.notes||'';$('#x2PasswordTags').value=(e.tags||[]).join('，');$('#x2PasswordEdit').showModal();}
@@ -98,7 +156,7 @@ async function browserGet(id){const db=await browserDb();return new Promise((res
 async function browserDelete(id){const db=await browserDb();return new Promise((res,rej)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').delete(id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}
 async function openDoc(id){const d=vault.documents.find(x=>x.id===id)||vault.deletedDocuments.find(x=>x.id===id);if(!d)return;if(window.AndroidBridge?.openStoredDocument){window.AndroidBridge.openStoredDocument(id,d.mime||'application/octet-stream');return;}const f=await browserGet(id);if(!f){notify('文件不在本机，请恢复原始文件包');return;}const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=d.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);}
 function exportDocs(){if(!docs().length){notify('当前没有文件');return;}if(!confirm('将导出所有原始文件及清单。ZIP 不加密，请保存在安全位置。继续？'))return;if(window.AndroidBridge?.exportDocumentBundle)window.AndroidBridge.exportDocumentBundle(JSON.stringify(docs()));else notify('浏览器版暂不支持打包导出，请使用 Android 版。');}
-function addFolder(){const name=prompt('目录名称');if(!name?.trim())return;vault.documentFolders.push({id:uid(),spaceId:space(),name:name.trim(),parentId:documentFolder==='all'?'root':documentFolder,createdAt:iso()});window.persist().then(window.render);}
+function addFolder(){routineFolder();}
 window.XuchengDocumentsImported=async(json,error)=>{const context=window.XuchengV31?.takeImportContext();let state=null,previousDocs=null,previousRelations=null;try{const arr=JSON.parse(json||'[]');if(!vault||(context&&context.state!==vault)){for(const d of arr)window.AndroidBridge?.deleteStoredDocument?.(d.id);return;}if(!arr.length){if(error)notify(error);if(context)window.XuchengV31?.afterImport(context);return;}state=vault;previousDocs=vault.documents.slice();previousRelations=(vault.relationships||[]).slice();for(const d of arr)vault.documents.unshift({...d,spaceId:context?.space||space(),folderId:context||window.__xuchengImportProject||window.__xuchengImportRecord?'root':(documentFolder==='all'?'root':documentFolder),tags:[],domainIds:[],projectId:context?null:window.__xuchengImportProject||null,recordId:context?null:window.__xuchengImportRecord||null,description:'',kind:'document',source:'本机文件导入',createdAt:d.createdAt||iso(),updatedAt:iso()});if(context)window.XuchengV31?.linkImported(context,arr);await window.persist();if(vault!==state)return;if(!context)currentView='documents';window.render();notify(error?'已导入 '+arr.length+' 个文件；部分失败：'+error:'已导入 '+arr.length+' 个文件');if(context)window.XuchengV31?.afterImport(context);}catch(e){if(vault===state&&previousDocs){vault.documents=previousDocs;vault.relationships=previousRelations;}notify('文件元数据保存失败：'+e.message);}finally{window.__xuchengImportProject=null;window.__xuchengImportRecord=null;}};
 window.XuchengDocumentBundleImported=async(json,error)=>{if(error){notify('原始文件包恢复失败：'+error);return;}try{const arr=JSON.parse(json||'[]');for(const d of arr){const old=vault.documents.find(x=>x.id===d.id);if(old)Object.assign(old,{sha256:d.sha256,size:d.size,storageKey:d.storageKey});else vault.documents.unshift({...d,spaceId:space(),folderId:d.folderId||'root'});}await window.persist();window.render();notify('原始文件包已恢复');}catch(e){notify('文件清单无法读取');}};
 window.render=function(){if(!vault)return;ensureDialogs();const t=vault.items.filter(i=>['task','reminder'].includes(i.type)&&!i.done),badge=$('#navBadge');if(badge){badge.textContent=t.length;badge.classList.toggle('hidden',!t.length);}const views={home:window.homeView,records:recordsView,projects:projectsView,project:projectWorkspace,passwords:passwordView,documents:documentView,body:()=>window.moduleView('body'),money:()=>window.moduleView('money'),legacy:()=>window.moduleView('legacy'),homeflow:()=>window.moduleView('homeflow'),skill:()=>window.moduleView('skill'),mind:()=>window.moduleView('mind'),relation:()=>window.moduleView('relation'),timeline:window.timelineView,inbox:window.inboxView,analytics:window.analyticsView,calendar:window.calendarView,assets:window.assetsView,settings:window.settingsView};$('#content').innerHTML=(views[currentView]||window.XuchengV31?.route(currentView)||window.homeView)();document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===currentView));document.querySelectorAll('[data-dock-view]').forEach(b=>b.classList.toggle('active',b.dataset.dockView===currentView));$('#crumbTitle').textContent=({home:'生活驾驶舱',records:'全部记录',projects:'项目管理',project:'项目工作台',passwords:'密码管理器',documents:'文档资源管理器',timeline:'人生时间轴',inbox:'通知与待办',analytics:'统计分析',calendar:'生活日历',assets:'个人与家庭资产',settings:'系统设置'}[currentView]||domains?.[currentView]?.name||currentView);if(!window.__xuchengBackupNativeConfigured&&window.AndroidBridge){const b=vault?.preferences?.backup||{};window.AndroidBridge.configureOriginalFilesBackup?.(!!b.includeOriginalFiles);if(b.includeOriginalFiles)window.AndroidBridge.updateDocumentIndex?.(JSON.stringify(vault.documents));window.__xuchengBackupNativeConfigured=true;}window.applyTheme();};
@@ -148,12 +206,12 @@ document.addEventListener('click',e=>{
  if(act==='project-add'){openProjectForm();e.stopImmediatePropagation();}
  if(act==='project-edit'){openProjectForm(id);e.stopImmediatePropagation();}
  if(act==='project-open'){projectId=id;projectNodeParentId=null;currentView='project';window.render();e.stopImmediatePropagation();}
- if(act==='group-add'){addProjectGroup();e.stopImmediatePropagation();}
- if(act==='group-edit'){const g=groups().find(x=>x.id===id);if(g){const name=prompt('修改项目组名称',g.name);if(name?.trim()){g.name=name.trim();g.updatedAt=iso();window.persist().then(window.render);}}e.stopImmediatePropagation();}
+ if(act==='group-add'){routineGroup();e.stopImmediatePropagation();}
+ if(act==='group-edit'){routineGroup(id);e.stopImmediatePropagation();}
  if(act==='group-delete'){const g=groups().find(x=>x.id===id);if(g&&confirm('删除项目组“'+g.name+'”？其中项目会移至未分组，不会删除项目本身。')){vault.projects.forEach(p=>{if(p.groupId===id)p.groupId=null;});vault.projectGroups=vault.projectGroups.filter(x=>x.id!==id);window.persist().then(window.render);}e.stopImmediatePropagation();}
- if(act==='project-node'){const name=prompt('目录或阶段名称');if(name?.trim()){vault.projectNodes.push({id:uid(),spaceId:space(),projectId:id,parentId:projectNodeParentId,nodeType:confirm('创建为阶段？取消则为普通目录。')?'phase':'folder',name:name.trim(),createdAt:iso()});projectNodeParentId=null;window.persist().then(window.render);}e.stopImmediatePropagation();}
+ if(act==='project-node'){routineNode(id);e.stopImmediatePropagation();}
  if(act==='project-node-select'){projectNodeParentId=id;window.render();notify('已选中目录，可继续创建子目录或阶段');e.stopImmediatePropagation();}
- if(act==='project-task'||act==='project-note'){const text=prompt(act==='project-task'?'行动事项名称':'项目进展');if(text?.trim()){const p=projectOf(id),it=window.addItem({text:text.trim(),domain:p.domainIds?.[0]||'general',domains:p.domainIds||['general'],type:act==='project-task'?'task':'note',date:today()});if(it){it.projectId=id;window.persist().then(window.render);}}e.stopImmediatePropagation();}
+ if(act==='project-task'||act==='project-note'){routineProjectRecord(id,act==='project-task'?'task':'note');e.stopImmediatePropagation();}
  if(act==='password-unlock'){openPwUnlock();e.stopImmediatePropagation();}
  if(act==='password-lock'){lockPw();window.render();notify('密码保险库已锁定');e.stopImmediatePropagation();}
  if(act==='password-add'||act==='password-edit'){openPasswordForm(act==='password-edit'?id:null);e.stopImmediatePropagation();}
@@ -165,7 +223,7 @@ document.addEventListener('click',e=>{
  if(act==='doc-import-record'){window.__xuchengImportRecord=id;window.__xuchengImportProject=null;importDocuments();e.stopImmediatePropagation();}
  if(act==='doc-export'){exportDocs();e.stopImmediatePropagation();}
  if(act==='doc-import-bundle'){if(window.AndroidBridge?.importDocumentBundle)window.AndroidBridge.importDocumentBundle();else notify('原始文件包恢复仅支持 Android 版');e.stopImmediatePropagation();}
- if(act==='folder-add'){const name=prompt('目录名称');if(name?.trim()){vault.documentFolders.push({id:uid(),spaceId:space(),name:name.trim(),parentId:documentFolder==='all'?'root':documentFolder,createdAt:iso()});window.persist().then(window.render);}e.stopImmediatePropagation();}
+ if(act==='folder-add'){routineFolder();e.stopImmediatePropagation();}
  if(act==='folder-filter'){documentFolder=id;recycle=false;window.render();e.stopImmediatePropagation();}
  if(act==='doc-recycle'){recycle=true;documentFolder='all';window.render();e.stopImmediatePropagation();}
  if(act==='doc-open'){openDoc(id);e.stopImmediatePropagation();}

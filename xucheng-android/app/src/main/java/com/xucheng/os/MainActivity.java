@@ -103,13 +103,32 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             }
             @Override public boolean onJsPrompt(WebView view, String url, String message, String defaultValue, android.webkit.JsPromptResult result) {
                 EditText input = new EditText(MainActivity.this);
+                final String secretPrefix = "\u001fXUCHENG_SECRET\u001f";
+                final boolean secret = message != null && message.startsWith(secretPrefix);
+                final String label = secret ? message.substring(secretPrefix.length()) : message;
                 input.setSingleLine(true);
+                input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | (secret
+                    ? android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    : android.text.InputType.TYPE_TEXT_VARIATION_NORMAL));
+                input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE |
+                    (secret ? android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING : 0));
                 input.setText(defaultValue == null ? "" : defaultValue);
-                input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-                new AlertDialog.Builder(MainActivity.this).setMessage(message).setView(input)
+                if (!secret) input.setSelection(input.length());
+                AlertDialog dialog = new AlertDialog.Builder(MainActivity.this).setMessage(label).setView(input)
                     .setPositiveButton("确定", (d, w) -> result.confirm(input.getText().toString()))
                     .setNegativeButton("取消", (d, w) -> result.cancel())
-                    .setOnCancelListener(d -> result.cancel()).show();
+                    .setOnCancelListener(d -> result.cancel()).create();
+                dialog.setOnDismissListener(d -> { if(secret) input.getText().clear(); });
+                input.requestFocus();
+                dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+                dialog.show();
+                input.setOnEditorActionListener((v, action, event) -> {
+                    if(action == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                        return true;
+                    }
+                    return false;
+                });
                 return true;
             }
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
