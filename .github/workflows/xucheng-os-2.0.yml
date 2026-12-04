@@ -1,0 +1,94 @@
+name: XUCHENG OS 2.0 Android delivery
+on:
+  push:
+    branches: [feature/xucheng-os-2.0-implementation]
+    paths:
+      - "xucheng-android/**"
+      - ".github/workflows/xucheng-os-2.0.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: xucheng-os-2-\${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Materialize and verify 2.0 feature layer
+        run: |
+          set -euo pipefail
+          test -s xucheng-android/v2src/v2.js.gz.b64
+          base64 -d xucheng-android/v2src/v2.js.gz.b64 | gzip -dc > xucheng-android/app/src/main/assets/v2.js
+          test -s xucheng-android/app/src/main/assets/v2.js
+          node --check xucheng-android/app/src/main/assets/app.js
+          node --check xucheng-android/app/src/main/assets/v2.js
+          rm -rf xucheng-android/v2src
+          git config user.name "XUCHENG Build"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f xucheng-android/app/src/main/assets/v2.js
+          git add -A xucheng-android/v2src
+          git commit -m "Materialize XUCHENG OS 2.0 feature layer [skip ci]" || true
+          git push origin HEAD:feature/xucheng-os-2.0-implementation
+      - name: Reuse hosted Android SDK
+        run: |
+          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          if [ ! -f "$SDK_ROOT/platforms/android-35/android.jar" ] || [ ! -x "$SDK_ROOT/build-tools/35.0.0/apksigner" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          fi
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Run JavaScript regression tests
+        working-directory: xucheng-android
+        run: |
+          set -euo pipefail
+          node --check app/src/main/assets/app.js
+          node --check app/src/main/assets/v2.js
+          for t in tests/*.test.mjs; do node "$t"; done
+      - name: Build Android APK
+        working-directory: xucheng-android
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Verify APK and bundled 2.0 assets
+        run: |
+          set -euo pipefail
+          APK=xucheng-android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          mkdir -p delivery
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK" | tee delivery/signature.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > delivery/app-badging.txt
+          grep -q "versionName='2.0.0'" delivery/app-badging.txt
+          grep -q "versionCode='200000'" delivery/app-badging.txt
+          grep -q "name='com.xucheng.os'" delivery/app-badging.txt
+          for asset in app.js v2.js v2.css index.html; do
+            unzip -p "$APK" "assets/$asset" > "/tmp/$asset"
+            cmp "/tmp/$asset" "xucheng-android/app/src/main/assets/$asset"
+          done
+          cp "$APK" delivery/XUCHENG-OS-2.0.0-debug.apk
+          (cd delivery && sha256sum XUCHENG-OS-2.0.0-debug.apk > SHA256SUMS.txt)
+          cat delivery/SHA256SUMS.txt
+          head -1 delivery/app-badging.txt
+          ls -lh delivery/XUCHENG-OS-2.0.0-debug.apk
+          zip -qr delivery/XUCHENG-OS-2.0.0-source.zip xucheng-android -x '*/build/*' '*/.gradle/*'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XUCHENG-OS-2.0.0-Android-delivery
+          path: delivery/
+          if-no-files-found: error
+          retention-days: 30
