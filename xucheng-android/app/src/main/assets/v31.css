@@ -1,0 +1,101 @@
+
+/* XUCHENG 3.1 — dense, quiet, mobile-first shared business workspaces. */
+.x31-panel{padding:clamp(14px,3vw,24px);margin:14px 0;min-width:0}
+.x31-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 12px;min-width:0}
+.x31-head>div:first-child{min-width:0;flex:1}
+.x31-head h2{margin:0 0 4px;font-size:17px;font-weight:650;letter-spacing:-.025em}
+.x31-head h3{margin:0;font-size:14px}
+.x31-head p,.x31-head small,.x31-object-main small,.x31-link-row small,.x31-subcard small,.x31-budget small,.x31-module-row small{display:block;color:var(--muted);font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.x31-head p{margin:4px 0 0}
+.x31-head b,.x31-link-row b,.x31-object-main b{overflow-wrap:anywhere}
+.x31-head>button,.x31-link-row>button{flex:none}
+.x31-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}
+.x31-tabs button,.x31-inline button{white-space:normal;font-size:12px}
+.x31-inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.x31-inline>input,.x31-inline>select{min-width:0;flex:1}
+.x31-filter{margin-bottom:10px}
+.x31-filter>input{min-width:100px}
+.x31-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
+.x31-metric{background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:12px 9px;min-width:0}
+.x31-metric small{display:block;color:var(--muted);font-size:10px;overflow-wrap:anywhere}
+.x31-metric b{font-size:clamp(12px,2.4vw,18px);font-weight:650;display:block;margin-top:6px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.x31-empty{padding:18px 10px;color:var(--muted);font-size:12px;text-align:center;line-height:1.7}
+.x31-object-row,.x31-link-row{display:flex;align-items:center;gap:9px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}
+.x31-object-row:last-child,.x31-link-row:last-child{border-bottom:0}
+.x31-object-main,.x31-event-main{flex:1;min-width:0;display:block;text-align:left;background:none;border:0;color:var(--ink);padding:4px 0;cursor:pointer}
+.x31-object-main b,.x31-event-main b{display:block;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.x31-object-main small{display:block;margin-top:3px}
+.x31-object-row>button:last-child{flex:none}
+.x31-link-row>span{min-width:0;flex:1}
+.x31-link-row>span>b{display:block;font-size:13px;font-weight:600}
+.x31-link-row>button{font-size:11px;padding:7px 10px}
+.x31-subcard,.x31-module-row{padding:13px;border:1px solid var(--line);border-radius:12px;margin:10px 0;min-width:0}
+.x31-module-row p{font-size:12px;color:var(--muted);line-height:1.6;margin:0 0 10px}
+.x31-module-row .x31-inline{justify-content:flex-end}
+.x31-chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+.x31-chart-grid .x31-subcard{margin:0}
+.x31-chart{color:var(--forest2,var(--forest));margin:6px 0 14px}
+body.dark .x31-chart{color:#99bd9d}
+.x31-chart svg{display:block;width:100%;height:auto;max-height:210px}
+.x31-chart-values{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.x31-budget{padding:10px 0;border-bottom:1px solid var(--line)}
+.x31-budget>div{display:flex;justify-content:space-between;gap:10px}
+.x31-budget b{font-size:13px;font-weight:600}
+.x31-panel progress,.x31-subcard progress{width:100%;height:7px;accent-color:var(--forest2,var(--forest));margin:8px 0;display:block;border:0;border-radius:8px}
+.x31-subhead{font-size:13px;margin:16px 0 6px}
+.x31-knowledge-edge{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:10px 0;border-bottom:1px solid var(--line)}
+.x31-knowledge-edge>span{font-size:11px;color:var(--muted)}
+.x31-dialog{max-height:88dvh;overflow:auto;width:min(560px,calc(100vw - 24px))}
+.x31-dialog form{display:flex;flex-direction:column;gap:12px}
+.x31-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.x31-form label{min-width:0}
+.x31-form label small{font-weight:400;color:var(--muted)}
+.x31-form .x31-full{grid-column:1/-1}
+.x31-details{padding:10px;border:1px solid var(--line);border-radius:10px}
+.x31-details summary{cursor:pointer;font-size:12px}
+.x31-details label{margin-top:9px}
+.x31-error{color:#b45340!important}
+.x31-related,.x31-evidence{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+.x31-evidence .x31-inline{margin:10px 0}
+.x31-child-group{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:10px}
+.x31-doc-links{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.x31-asset-evidence>.x31-panel{margin:12px 0 0;box-shadow:none;padding:10px}
+.x31-calendar-toolbar{display:flex;align-items:center;gap:8px;margin:10px 0 16px}
+.x31-calendar-toolbar b{flex:1;text-align:center;font-size:14px;min-width:0}
+.x31-calendar-toolbar button{flex:none;padding:8px 12px}
+.x31-calendar-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.x31-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.x31-calendar-grid>small{text-align:center;color:var(--muted);font-size:11px;padding:4px 0}
+.x31-day,.x31-week button{border:1px solid transparent;background:var(--paper);color:var(--ink);border-radius:9px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px;cursor:pointer;min-width:0}
+.x31-day b,.x31-week b{font-size:14px;font-weight:600}
+.x31-day span{min-height:6px;display:flex;gap:3px}
+.x31-day small,.x31-week small{font-size:9px;color:var(--muted)}
+.x31-day.today b{border-radius:50%;background:var(--forest);color:#fff;width:23px;height:23px;display:grid;place-items:center}
+.x31-day.selected,.x31-week .selected{border-color:var(--forest2,var(--forest));background:var(--sage2)}
+.x31-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.x31-calendar-grid i,.x31-event-dot,.x31-legend i{width:7px;height:7px;border-radius:50%;background:#789a80;display:inline-block;flex:none}
+.x31-calendar-grid .kind-legacy,.x31-event-dot.kind-legacy,.x31-legend .kind-legacy{background:#bd945b}
+.x31-calendar-grid .kind-asset,.x31-event-dot.kind-asset,.x31-legend .kind-asset{background:#658bb5}
+.x31-calendar-grid .kind-project,.x31-event-dot.kind-project,.x31-legend .kind-project{background:#a689b6}
+.x31-calendar-grid .kind-object,.x31-event-dot.kind-object,.x31-legend .kind-object{background:#9e8d63}
+.x31-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px;color:var(--muted);font-size:10px}
+.x31-legend span{display:flex;gap:5px;align-items:center}
+.x31-day-list+.x31-day-list{border-top:1px solid var(--line);padding-top:15px;margin-top:15px}
+.x31-event{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.x31-event:last-child{border-bottom:0}
+.x31-event-main small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.x31-event.done .x31-event-main b{opacity:.55;text-decoration:line-through}
+.x31-output{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px;line-height:1.8;background:var(--paper);border-radius:10px;padding:14px;min-height:72px;margin:14px 0}
+#x31ModuleNav .nav-caption{margin-top:10px}
+#x31ModuleNav .nav-item{width:100%}
+.nav-item[hidden]{display:none!important}
+.x31-day:focus-visible,.x31-week button:focus-visible,.x31-object-main:focus-visible{outline:2px solid var(--forest2,var(--forest));outline-offset:1px}
+@media(max-width:600px){
+.x31-panel{padding:13px;margin:12px 0}.x31-head h2{font-size:16px}.x31-head p{font-size:11px}
+.x31-metric{padding:9px 7px}.x31-metric b{font-size:13px}
+.x31-calendar-grid,.x31-week{gap:3px}.x31-day,.x31-week button{min-height:52px;border-radius:8px}
+.x31-calendar-toolbar button{padding:7px 9px}.x31-calendar-toolbar b{font-size:12px}
+.x31-form{gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}.x31-object-row{gap:7px}
+.x31-link-row{flex-wrap:wrap}.x31-link-row>span{min-width:110px}.x31-inline{gap:6px}
+.x31-dialog .modal-head{align-items:flex-start}.x31-dialog .modal-actions{position:sticky;bottom:0;background:var(--paper);padding:10px 0;z-index:2}
+}

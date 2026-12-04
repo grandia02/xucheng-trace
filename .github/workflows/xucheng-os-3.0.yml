@@ -1,4 +1,4 @@
-name: XUCHENG OS 3.0.0 Android delivery
+name: XUCHENG OS 3.1.0 Android delivery
 on:
   push:
     branches: [feature/xucheng-os-3.0]
@@ -80,6 +80,18 @@ jobs:
             yes | "$SDKMANAGER" --licenses >/dev/null || true
             "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
           fi
+      - name: Prepare pinned native language model runtime
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ ! -d "$ANDROID_HOME/ndk/27.2.12479018" ] || [ ! -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" "ndk;27.2.12479018" "cmake;3.22.1"
+          fi
+          export XUCHENG_LLAMA_SRC="$RUNNER_TEMP/xucheng-llama"
+          bash xucheng-android/scripts/prepare-local-ai.sh
+          echo "XUCHENG_LLAMA_SRC=$XUCHENG_LLAMA_SRC" >> "$GITHUB_ENV"
+          cp "$XUCHENG_LLAMA_SRC/LICENSE" xucheng-android/app/src/main/assets/llama-LICENSE.txt
       - name: Restore stable 3.0 debug signing key
         uses: actions/cache@v4
         with:
@@ -105,6 +117,8 @@ jobs:
           node --check app/src/main/assets/v3-core.js
           node --check app/src/main/assets/v3.js
           node --check app/src/main/assets/classifier.js
+          node --check app/src/main/assets/v31-core.js
+          node --check app/src/main/assets/v31-ui.js
           for t in tests/*.test.mjs; do node "$t"; done
       - name: Build Android APK
         working-directory: xucheng-android
@@ -122,22 +136,25 @@ jobs:
           test "${KEY_SHA,,}" = "${APK_SHA,,}"
           echo "Stable signing key matches APK certificate: $APK_SHA"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > delivery/app-badging.txt
-          grep -q "versionName='3.0.0'" delivery/app-badging.txt
-          grep -q "versionCode='300000'" delivery/app-badging.txt
+          grep -q "versionName='3.1.0'" delivery/app-badging.txt
+          grep -q "versionCode='301000'" delivery/app-badging.txt
           grep -q "name='com.xucheng.os3'" delivery/app-badging.txt
-          for asset in app.js v2.js v2.css v3-core.js v3.js v3.css classifier.js index.html sw.js sherpa-zh/encoder.onnx sherpa-zh/decoder.onnx sherpa-zh/joiner.onnx sherpa-zh/tokens.txt; do
+          for asset in app.js v2.js v2.css v3-core.js v3.js v3.css v31-core.js v31-ui.js v31.css llama-LICENSE.txt classifier.js index.html sw.js sherpa-zh/encoder.onnx sherpa-zh/decoder.onnx sherpa-zh/joiner.onnx sherpa-zh/tokens.txt; do
             unzip -p "$APK" "assets/$asset" > "/tmp/$(basename "$asset")"
             cmp "/tmp/$(basename "$asset")" "xucheng-android/app/src/main/assets/$asset"
           done
-          cp "$APK" delivery/XUCHENG-OS-3.0.0-debug.apk
-          zip -qr delivery/XUCHENG-OS-3.0.0-source.zip xucheng-android docs/XUCHENG-OS-3.0-PRD-ARCHITECTURE.md docs/XUCHENG-OS-3.0-REVIEW.md docs/XUCHENG-OS-3.0-UPGRADE.md -x '*/build/*' '*/.gradle/*'
-          (cd delivery && sha256sum XUCHENG-OS-3.0.0-debug.apk XUCHENG-OS-3.0.0-source.zip > SHA256SUMS.txt)
+          unzip -p "$APK" lib/arm64-v8a/libxucheng_llm.so > /tmp/xucheng_llm.so
+          test -s /tmp/xucheng_llm.so
+          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -Ws /tmp/xucheng_llm.so | grep "Java_com_xucheng_os_LocalModelEngine_nativeGenerate" > delivery/native-llm-symbol.txt
+          cp "$APK" delivery/XUCHENG-OS-3.1.0-debug.apk
+          zip -qr delivery/XUCHENG-OS-3.1.0-source.zip xucheng-android docs/XUCHENG-OS-3.0-PRD-ARCHITECTURE.md docs/XUCHENG-OS-3.0-REVIEW.md docs/XUCHENG-OS-3.0-UPGRADE.md docs/XUCHENG-OS-3.1-DESIGN.md -x '*/build/*' '*/.gradle/*' '*/.cxx/*' '*/third_party/*'
+          (cd delivery && sha256sum XUCHENG-OS-3.1.0-debug.apk XUCHENG-OS-3.1.0-source.zip > SHA256SUMS.txt)
           cat delivery/SHA256SUMS.txt
           head -1 delivery/app-badging.txt
-          ls -lh delivery/XUCHENG-OS-3.0.0-debug.apk
+          ls -lh delivery/XUCHENG-OS-3.1.0-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: XUCHENG-OS-3.0.0-Android-delivery
+          name: XUCHENG-OS-3.1.0-Android-delivery
           path: delivery/
           if-no-files-found: error
           retention-days: 30

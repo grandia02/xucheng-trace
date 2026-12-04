@@ -19,7 +19,7 @@
     const definition = domains[key];
     if (!definition) return '<section class="panel empty-state"><h3>未找到该领域</h3></section>';
     const records = items().filter(item => Core.belongsToDomain(item, key)).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-    const insight = window.domainWorkspace(key, records);
+    const insight = window.XuchengV31?.domainPanel(key) || window.domainWorkspace(key, records);
     const related = projects().filter(p => (p.domainIds || []).includes(key));
     const relatedHtml = related.length ? '<section class="x3-section"><div class="x3-section-head"><div><h2>关联项目</h2><p>同一项目可同时服务多个生活领域</p></div></div><div class="x3-project-list">' + related.map(p =>
       '<button class="x3-project-row" data-x2-action="project-open" data-id="' + esc(p.id) + '"><span><b>' + esc(p.name) + '</b><small>' + esc(p.goal || p.description || '尚未填写目标') + '</small></span><i>›</i></button>'
@@ -52,7 +52,7 @@
       (taskRows || '<div class="x3-empty">当前没有待处理事项。给自己留一点余地。</div>') + '</section><section class="panel x3-panel"><div class="x3-section-head"><div><h2>正在推进</h2><p>由项目承载的长期目标</p></div><button class="text-link" data-view="projects">全部 →</button></div>' +
       (projectRows || '<div class="x3-empty">还没有进行中的项目。可以从一个具体目标开始。</div>') + '</section></div>' +
       (pending.length ? '<section class="x3-inbox-hint"><div><b>有 ' + pending.length + ' 条记录等待整理</b><small>不必在输入时完成分类，稍后在收件箱确认即可。</small></div><button class="secondary" data-view="inbox">去整理 →</button></section>' : '') +
-      '<section class="x3-section"><div class="x3-section-head"><div><h2>生活领域</h2><p>七个领域共享同一套记录、项目和文件体系</p></div></div><div class="x3-domains">' + Object.keys(domains).map(window.cardDomain).join('') + '</div></section>' +
+      '<section class="x3-section"><div class="x3-section-head"><div><h2>生活领域</h2><p>七个领域共享同一套记录、项目和文件体系</p></div></div><div class="x3-domains">' + Object.keys(domains).filter(k=>window.XuchengV31?.enabled(k)!==false).map(window.cardDomain).join('') + '</div></section>' +
       '<section class="x3-section"><div class="x3-section-head"><div><h2>最近记录</h2><p>所有信息可从原始记录继续追溯</p></div><button class="text-link" data-view="records">全部记录 →</button></div>' +
       (recent.length ? window.timelineMarkup(recent) : '<div class="panel x3-empty">还没有记录。点击底部中央的“记录”即可开始。</div>') + '</section></div>';
   };
@@ -115,10 +115,10 @@
   function renderSearch(query) {
     const target = $('#x3SearchResults'); if (!target) return;
     if (!query.trim()) { target.innerHTML = '<div class="x3-empty">输入关键词，跨领域查找你的资料。</div>'; return; }
-    const results = Core.search(vault, query, spaceId());
+    const results = [...Core.search(vault, query, spaceId()),...(window.XuchengV31?.search(query)||[])].slice(0,60);
     target.innerHTML = results.length ? results.map(x =>
       '<button class="x3-search-result" data-v3-kind="' + esc(x.kind) + '" data-id="' + esc(x.id) + '"><span class="x3-search-kind">' +
-      esc(({ record: '记录', project: '项目', document: '文件', legacy: '交接', asset: '资产' })[x.kind]) + '</span><span class="x3-search-copy"><b>' +
+      esc(({ record: '记录', project: '项目', document: '文件', legacy: '交接', asset: '资产', object:'专业对象' })[x.kind]) + '</span><span class="x3-search-copy"><b>' +
       esc(x.title) + '</b><small>' + esc(x.subtitle) + '</small></span><i>›</i></button>'
     ).join('') : '<div class="x3-empty">没有找到匹配内容。</div>';
   }
@@ -137,6 +137,7 @@
     if (!result) return;
     const kind = result.dataset.v3Kind, id = result.dataset.id;
     searchDialog.close();
+    if(kind==='object'){window.XuchengV31?.openObject(id);return;}
     const views = { record: 'records', project: 'projects', document: 'documents', legacy: 'legacy', asset: 'assets' };
     window.setView(views[kind]);
     const actions = { record: 'record-open', project: 'project-open', document: 'doc-open', legacy: 'legacy-open' };
@@ -173,8 +174,10 @@
     const x=activeAssets().find(a=>a.id===id);
     $('#x3AssetTitle').textContent=x?'编辑资产':'新增资产';$('#x3AssetId').value=x?.id||'';$('#x3AssetKind').value=x?.kind||'asset';$('#x3AssetOwnerType').value=x?.ownerType||'personal';$('#x3AssetName').value=x?.name||'';$('#x3AssetCategory').value=x?.category||'other';$('#x3AssetOwner').value=x?.ownerName||'';$('#x3AssetValue').value=x?.currentValue??'';$('#x3AssetDate').value=x?.valuationDate||localToday();$('#x3AssetInstitution').value=x?.institution||'';$('#x3AssetReview').value=x?.nextReviewDate||'';$('#x3AssetNotes').value=x?.notes||'';
     $('#x3AssetHistory').innerHTML=x?'<details><summary>估值历史 · '+(x.valuationHistory||[]).length+' 条</summary>'+ (x.valuationHistory||[]).slice().reverse().map(h=>'<p class="tiny">'+esc(h.date)+' · '+(h.value==null?'未估值':money(h.value))+'</p>').join('')+'</details><button type="button" class="text-link" data-asset-delete="'+esc(x.id)+'">移除资产</button>':'';
+    window.XuchengV31?.augmentAssetDialog(d,x);
     if(!d.open)d.showModal();
   }
+  window.XuchengOpenAssetDialog=openAssetDialog;
   window.assetsView=function(){
     const list=activeAssets(),assets=list.filter(x=>x.kind!=='liability'),debts=list.filter(x=>x.kind==='liability');
     const total=a=>a.reduce((s,x)=>s+(x.currentValue==null?0:Math.round(Number(x.currentValue)*100)),0)/100,a=total(assets),l=total(debts),unknown=list.filter(x=>x.currentValue==null).length;
@@ -195,9 +198,9 @@
   document.addEventListener('submit',async function(e){
     if(e.target.id!=='x3AssetForm')return;e.preventDefault();e.stopImmediatePropagation();
     const form=e.target,submit=form.querySelector('button[type="submit"]');if(submit.disabled||!vault)return;const id=$('#x3AssetId').value,old=activeAssets().find(x=>x.id===id),raw=$('#x3AssetValue').value,value=raw===''?null:Number(raw);
-    if(!$('#x3AssetName').value.trim()||(value!==null&&(!Number.isFinite(value)||value<0||value>1e12))){window.toast('请填写名称和有效估值');return;}
+    if(!$('#x3AssetName').value.trim()||($('#x3AssetDate').value&&$('#x3AssetDate').value>localToday())||(value!==null&&(!Number.isFinite(value)||value<0||value>1e12))){window.toast('请填写名称、有效估值，估值日期不得晚于今天');return;}
     const item={id:id||('asset-'+(crypto.randomUUID?.()||Date.now())),spaceId:spaceId(),kind:$('#x3AssetKind').value,ownerType:$('#x3AssetOwnerType').value,ownerName:$('#x3AssetOwner').value.trim(),name:$('#x3AssetName').value.trim(),category:$('#x3AssetCategory').value,currentValue:value,currency:'CNY',valuationDate:$('#x3AssetDate').value,institution:$('#x3AssetInstitution').value.trim(),nextReviewDate:$('#x3AssetReview').value,notes:$('#x3AssetNotes').value.trim(),createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),valuationHistory:Array.isArray(old?.valuationHistory)?old.valuationHistory.slice():[]};
-    const last=item.valuationHistory.at(-1);if(value!==null&&(!last||last.value!==value||last.date!==item.valuationDate))item.valuationHistory.push({value,date:item.valuationDate||localToday()});
+    const last=item.valuationHistory.at(-1);if(value!==null&&(!last||last.value!==value||last.date!==item.valuationDate||last.kind!==item.kind))item.valuationHistory.push({value,date:item.valuationDate||localToday(),kind:item.kind});
     const state=vault,previous=state.assets||[];state.assets=old?previous.map(x=>x.id===id?{...x,...item}:x):[item,...previous];submit.disabled=true;
     try{await window.persist();if(vault===state){$('#x3AssetDialog').close();window.render();window.toast(old?'资产资料已更新':'资产资料已保存');}}catch(err){state.assets=previous;window.toast('保存失败，输入已保留，请重试');}finally{submit.disabled=false;}
   });

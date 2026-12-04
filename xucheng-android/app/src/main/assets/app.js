@@ -20,17 +20,25 @@ function b64(buf){const bytes=new Uint8Array(buf);let binary='';for(let i=0;i<by
 async function derive(pass,salt){const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function encryptVault(data,pass){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await derive(pass,salt),plain=new TextEncoder().encode(JSON.stringify(data)),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain);return {format:'XUCHENG-ENCRYPTED-BACKUP',formatVersion:2,kdf:'PBKDF2-SHA256-600000',cipher:'AES-256-GCM',salt:b64(salt),iv:b64(iv),payload:b64(cipher),createdAt:new Date().toISOString()}}
 async function decryptVault(env,pass){if(env.format!=='XUCHENG-ENCRYPTED-BACKUP'||env.formatVersion!==2)throw Error('不支持的备份格式');const key=await derive(pass,unb64(env.salt));const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(env.iv)},key,unb64(env.payload));const data=JSON.parse(new TextDecoder().decode(plain));return migrateVault(data)}
+let persistTail=Promise.resolve();
 async function persist(){
- if(!vault)return;
- vault.updatedAt=new Date().toISOString();
- const env=await encryptVault(vault,sessionPass);
- const serialized=JSON.stringify(env);
- localStorage.setItem(STORE,serialized);
- try{if(window.AndroidBridge?.updateBackupSnapshot)window.AndroidBridge.updateBackupSnapshot(serialized)}catch(e){}
- try{syncNativeReminders()}catch(e){}
+ if(!vault)throw Error('保险库已锁定');
+ const owner=vault,pass=sessionPass;
+ owner.updatedAt=new Date().toISOString();
+ const snapshot=JSON.parse(JSON.stringify(owner));
+ const job=persistTail.catch(()=>{}).then(async()=>{
+  const env=await encryptVault(snapshot,pass);
+  const serialized=JSON.stringify(env);
+  localStorage.setItem(STORE,serialized);
+  try{window.AndroidBridge?.updateBackupSnapshot?.(serialized)}catch(e){}
+  if(vault===owner){try{syncNativeReminders()}catch(e){}}
+ });
+ persistTail=job;
+ return job;
 }
 let sessionPass='';
 async function unlockWithPass(pass){
+ await persistTail.catch(()=>{});
  const raw=localStorage.getItem(STORE);
  try{
   sessionPass=pass;
@@ -398,7 +406,7 @@ function settingsView(){
  <div class="settings-grid-v1">
  <section class="panel setting-card"><div class="setting-icon">◉</div><h3>安全与解锁</h3><p>主密码仍是数据加密根凭据。生物识别只用于本机安全地解封主密码，不替代加密算法。</p><label>后台自动锁定<select id="autoLockMinutes"><option value="0" ${Number(p.security?.autoLockMinutes)===0?'selected':''}>关闭</option><option value="1" ${Number(p.security?.autoLockMinutes)===1?'selected':''}>1 分钟</option><option value="5" ${Number(p.security?.autoLockMinutes)===5?'selected':''}>5 分钟</option><option value="15" ${Number(p.security?.autoLockMinutes)===15?'selected':''}>15 分钟</option></select></label><div class="security-status"><span class="status-dot ${biometric?'ok':''}"></span>${biometric?'已启用本机生物识别解锁':'尚未启用指纹 / 生物识别'}</div><div class="setting-form-grid"><label>后台自动锁定<select id="autoLockMinutes"><option value="0" ${Number(p.security?.autoLockMinutes)===0?'selected':''}>不自动锁定</option><option value="1" ${Number(p.security?.autoLockMinutes)===1?'selected':''}>1 分钟</option><option value="5" ${Number(p.security?.autoLockMinutes||5)===5?'selected':''}>5 分钟</option><option value="15" ${Number(p.security?.autoLockMinutes)===15?'selected':''}>15 分钟</option></select></label></div><div class="setting-buttons">${biometric?'<button class="secondary danger" data-action="disable-biometric">关闭生物识别</button>':'<button class="primary" data-action="enable-biometric">启用指纹 / 生物识别</button>'}<button class="secondary" data-action="save-security">保存安全设置</button><button class="secondary" data-action="lock-now">立即锁定</button><button class="secondary" data-action="save-security">保存安全设置</button></div><p class="tiny muted">需设备已录入指纹或强生物识别。更改设备生物识别可能使本机快捷解锁失效，主密码始终可用。</p></section>
  <section class="panel setting-card"><div class="setting-icon">▣</div><h3>自动加密备份</h3><p>每次数据变更先更新加密快照，再按计划生成滚动备份。备份文件仍由主密码保护。</p><label class="setting-inline"><input id="backupEnabled" type="checkbox" ${bk.enabled?'checked':''}> 启用自动备份</label><div class="setting-form-grid"><label>备份频率<select id="backupInterval"><option value="1" ${Number(bk.intervalDays)===1?'selected':''}>每天</option><option value="7" ${Number(bk.intervalDays)===7?'selected':''}>每周</option><option value="30" ${Number(bk.intervalDays)===30?'selected':''}>每月</option></select></label><label>保留份数<select id="backupRetention"><option value="7" ${Number(bk.retention)===7?'selected':''}>7 份</option><option value="14" ${Number(bk.retention)===14?'selected':''}>14 份</option><option value="30" ${Number(bk.retention)===30?'selected':''}>30 份</option></select></label></div><div class="backup-destination">最近成功备份：${window.AndroidBridge?.getLastBackupAt?.()?new Date(window.AndroidBridge.getLastBackupAt()).toLocaleString('zh-CN'):'尚未执行'}<br>${bk.folderName?`备份位置：${escapeHtml(bk.folderName)}`:'尚未选择外部备份文件夹；当前仅保留应用私有快照'}<br>最近成功备份：${lastBackup?new Date(lastBackup).toLocaleString('zh-CN'):'尚未执行'}</div><div class="setting-buttons"><button class="secondary" data-action="select-backup-folder">选择备份位置</button><button class="secondary" data-action="backup-now">立即备份</button><button class="primary" data-action="save-backup">保存策略</button></div><p class="tiny muted">建议选择电脑同步目录、U 盘或独立加密存储目录。自动备份只复制已加密文件，不上传云端。</p></section>
- <section class="panel setting-card"><div class="setting-icon">✦</div><h3>AI Provider 网关</h3><p>统一接入 OpenAI-compatible API。支持局域网 Ollama / LM Studio / vLLM，以及 HTTPS 云端服务。默认关闭，按需调用。</p><label>服务模式<select id="aiMode"><option value="off" ${ai.mode==='off'?'selected':''}>关闭 AI</option><option value="local" ${ai.mode==='local'?'selected':''}>本地 / 局域网模型</option><option value="cloud" ${ai.mode==='cloud'?'selected':''}>在线云端模型</option></select></label><label>API Base URL<input id="aiBaseUrl" value="${escapeHtml(ai.baseUrl||'')}" placeholder="例如 http://192.168.1.20:11434/v1 或 https://api.example.com/v1"></label><div class="setting-form-grid"><label>模型名称<input id="aiModel" value="${escapeHtml(ai.model||'')}" placeholder="例如 qwen2.5:7b / gpt-4.1-mini"></label><label>API Key<input id="aiApiKey" type="password" value="${escapeHtml(ai.apiKey||'')}" placeholder="云端密钥；本地可留空"></label></div><label class="setting-inline"><input id="aiCloudConsent" type="checkbox" ${ai.allowCloud?'checked':''}> 明确允许将我选中的文本发送到云端 AI（仅云端模式生效）</label><div class="setting-buttons"><button class="secondary" data-action="test-ai">测试连接</button><button class="primary" data-action="save-ai">保存网关配置</button></div><p class="tiny muted">密钥保存在本机加密保险库中。HTTPS 云端请求；HTTP 仅允许回环或私有局域网地址。不会自动把健康、财务或交接资料发给 AI。</p></section>
+ <section class="panel setting-card"><div class="setting-icon">✦</div><h3>AI Provider 网关</h3><p>统一接入 OpenAI-compatible API。支持局域网 Ollama / LM Studio / vLLM，以及 HTTPS 云端服务。默认关闭，按需调用。</p><label>服务模式<select id="aiMode"><option value="device" ${ai.mode==='device'?'selected':''}>本机端侧模型（离线）</option><option value="off" ${ai.mode==='off'?'selected':''}>关闭 AI</option><option value="local" ${ai.mode==='local'?'selected':''}>本地 / 局域网模型</option><option value="cloud" ${ai.mode==='cloud'?'selected':''}>在线云端模型</option></select></label><label>API Base URL<input id="aiBaseUrl" value="${escapeHtml(ai.baseUrl||'')}" placeholder="例如 http://192.168.1.20:11434/v1 或 https://api.example.com/v1"></label><div class="setting-form-grid"><label>模型名称<input id="aiModel" value="${escapeHtml(ai.model||'')}" placeholder="例如 qwen2.5:7b / gpt-4.1-mini"></label><label>API Key<input id="aiApiKey" type="password" value="${escapeHtml(ai.apiKey||'')}" placeholder="云端密钥；本地可留空"></label></div><label class="setting-inline"><input id="aiCloudConsent" type="checkbox" ${ai.allowCloud?'checked':''}> 明确允许将我选中的文本发送到云端 AI（仅云端模式生效）</label><div class="setting-buttons"><button class="secondary" data-action="test-ai">测试连接</button><button class="primary" data-action="save-ai">保存网关配置</button></div><p class="tiny muted">密钥保存在本机加密保险库中。HTTPS 云端请求；HTTP 仅允许回环或私有局域网地址。不会自动把健康、财务或交接资料发给 AI。</p></section>
  <section class="panel setting-card"><div class="setting-icon">◷</div><h3>主动提醒规则</h3><p>默认只推送重要提醒，尊重你的注意力和自主权。</p><label class="setting-inline"><input id="remindersEnabled" type="checkbox" ${rm.enabled?'checked':''}> 启用系统提醒</label><div class="setting-form-grid"><label>提前提醒<select id="reminderLead"><option value="0" ${Number(rm.leadMinutes)===0?'selected':''}>到点提醒</option><option value="15" ${Number(rm.leadMinutes)===15?'selected':''}>提前 15 分钟</option><option value="60" ${Number(rm.leadMinutes)===60?'selected':''}>提前 1 小时</option><option value="1440" ${Number(rm.leadMinutes)===1440?'selected':''}>提前 1 天</option></select></label><label>默认提醒时间<input id="reminderTime" type="time" value="${rm.defaultTime||'09:00'}"></label></div><label class="setting-inline"><input id="importantOnly" type="checkbox" ${rm.importantOnly?'checked':''}> 仅推送重要 / 明确提醒事项</label><div class="setting-form-grid"><label>免打扰开始<input id="quietStart" type="time" value="${rm.quietStart||'22:00'}"></label><label>免打扰结束<input id="quietEnd" type="time" value="${rm.quietEnd||'07:00'}"></label></div><div class="security-status"><span class="status-dot ${notifGranted?'ok':''}"></span>${notifGranted?'系统通知权限已开启':'系统通知权限尚未开启'}</div><div class="setting-buttons"><button class="secondary" data-action="request-notifications">授权系统通知</button><button class="primary" data-action="save-reminders">保存提醒规则</button></div><div class="rule-matrix"><div><b>保险到期</b><span>提取日期并创建提醒；可准备续保信息，不自动购买。</span></div><div><b>重复订阅</b><span>发现线索时提醒；取消必须由你确认。</span></div><div><b>活动减少</b><span>只给出建议，不擅自通知或作健康判断。</span></div><div><b>备份缺失</b><span>按你的策略提醒，不擅自上传数据。</span></div></div></section>
  <section class="panel setting-card"><div class="setting-icon">▥</div><h3>模块与领域</h3><p>按当前需要启用领域入口。关闭模块不会删除其中的数据。</p><div class="module-switches">${Object.keys(domains).map(k=>`<label class="setting-inline"><input type="checkbox" data-module="${k}" ${p.modules?.[k]!==false?'checked':''}> ${domains[k].name}</label>`).join('')}</div></section>
  <section class="panel setting-card"><div class="setting-icon">◈</div><h3>数据、迁移与主题</h3><p>加密备份可跨设备恢复。保留主密码，生物识别绑定本机。</p><div class="setting-buttons"><button class="primary" data-action="export">导出加密备份</button><button class="secondary" data-action="import">恢复备份</button><button class="secondary" data-action="summary">数据摘要</button></div><div class="setting-buttons"><button class="secondary" data-theme="light">浅色主题</button><button class="secondary" data-theme="dark">深色主题</button><button class="secondary" data-theme="system">跟随系统</button></div><p class="tiny muted">序程 1.0.0 · 本地优先 · AES-256-GCM · PBKDF2-SHA256 600,000 次迭代。</p></section>
@@ -453,6 +461,7 @@ async function saveReminderSettings(){
 function getAIConfig(){
  const a={mode:$('#aiMode').value,baseUrl:$('#aiBaseUrl').value.trim().replace(/\/+$/,''),model:$('#aiModel').value.trim(),apiKey:$('#aiApiKey').value.trim(),allowCloud:$('#aiCloudConsent').checked};
  if(a.mode==='off')return a;
+ if(a.mode==='device'){if(!window.AndroidBridge?.localModelReady?.())throw Error('请先安装端侧模型');return {...a,baseUrl:'',model:'Qwen2.5-0.5B-Instruct-Q4_K_M',apiKey:'',allowCloud:false};}
  if(!a.model||!a.baseUrl)throw Error('请填写地址与模型');
  const u=new URL(a.baseUrl);if(u.username||u.password||u.search||u.hash)throw Error('API 地址不能包含凭据、查询参数或片段');
  if(!['http:','https:'].includes(u.protocol))throw Error('仅支持 HTTP/HTTPS');
@@ -465,7 +474,7 @@ function nativeAIRequest(messages,cfg=prefs().ai){
  return new Promise((resolve,reject)=>{
   if(!window.AndroidBridge?.aiChat){reject(Error('当前环境没有原生 AI 网关'));return}
   const id='ai'+(++aiSeq);aiPending.set(id,{resolve,reject});try{window.AndroidBridge.aiChat(JSON.stringify({id,mode:cfg.mode,baseUrl:cfg.baseUrl,model:cfg.model,apiKey:cfg.apiKey,allowCloud:cfg.allowCloud,messages}))}catch(e){aiPending.delete(id);reject(e)}
-  setTimeout(()=>{if(aiPending.has(id)){aiPending.delete(id);reject(Error('AI 请求超时'))}},75000)
+  setTimeout(()=>{if(aiPending.has(id)){aiPending.delete(id);if(cfg.mode==='device')window.AndroidBridge?.cancelLocalModel?.();reject(Error('AI 请求超时'))}},cfg.mode==='device'?180000:75000)
  })
 }
 window.XuchengAIResult=(id,content,error)=>{const p=aiPending.get(id);if(!p)return;aiPending.delete(id);error?p.reject(Error(error)):p.resolve(content||'')};
@@ -474,20 +483,21 @@ async function aiOrganizeCapture(){
  if(!vault)return;const text=$('#quickText').value.trim(),cfg=prefs().ai;if(!text)return;
  if(cfg.mode==='off'){toast('请先配置 AI 网关');return}
  if(/密码|私钥|助记词|验证码|恢复码/.test(text)){toast('含凭据线索，不向 AI 发送');return}
- if(!confirm('将当前文本发送至你配置的 AI 服务：'+cfg.baseUrl+'。确认继续？'))return;
- const initial=text;
+ if(cfg.mode!=='device'&&!confirm('将当前文本发送至你配置的 AI 服务：'+cfg.baseUrl+'。确认继续？'))return;
+ if(cfg.mode==='device'&&!window.AndroidBridge?.localModelReady?.()){toast('请先在系统设置安装端侧模型');return;}
+ const initial=text,owner=vault;
  try{
  $('#extractState').textContent='AI 正在整理…';
  const raw=await nativeAIRequest([{role:'system',content:'你是生活记录整理助手。只输出 JSON，禁止编造。字段：domains（body,money,legacy,homeflow,skill,mind,relation 数组），tags 字符串数组，type（note/task/reminder/event），date YYYY-MM-DD，time HH:mm，amount 数字或null，priority normal/high/urgent。不要输出隐私凭据。'},{role:'user',content:text}]);
- if(!vault||!$('#quickDialog').open||$('#quickText').value.trim()!==initial)return;
- const r=JSON.parse(raw.replace(/^\x60{3}(?:json)?\s*/,'').replace(/\s*\x60{3}$/,'').trim()),p=extractCapture(text);
- const ds=Array.isArray(r.domains)?r.domains.filter(k=>Object.hasOwn(domains,k)):[];if(ds.length){captureDomains=new Set(ds);captureManualDomains=true}
- if(['note','task','reminder','event'].includes(r.type)){$('#quickType').value=r.type;captureManualType=true}
- if(typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date))$('#quickDate').value=r.date;
- if(typeof r.time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))$('#quickTime').value=r.time;
- if(Number.isFinite(r.amount)&&r.amount>=0)$('#quickAmount').value=r.amount;
- if(['normal','high','urgent'].includes(r.priority))$('#quickPriority').value=r.priority;
- if(Array.isArray(r.tags))$('#quickTags').value=r.tags.filter(t=>typeof t==='string').slice(0,20).map(t=>t.slice(0,40)).join('，');
+ if(vault!==owner||!$('#quickDialog').open||$('#quickText').value.trim()!==initial)return;
+ const json=raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1),r=JSON.parse(json),p=extractCapture(text);
+ const ds=Array.isArray(r.domains)?r.domains.filter(k=>Object.hasOwn(domains,k)):[];if(ds.length&&!captureManualDomains){captureDomains=new Set(ds);captureManualDomains=true}
+ if(!captureManualType&&['note','task','reminder','event'].includes(r.type)){$('#quickType').value=r.type;captureManualType=true}
+ if(!captureManualFields.has('quickDate')&&typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date))$('#quickDate').value=r.date;
+ if(!captureManualFields.has('quickTime')&&typeof r.time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))$('#quickTime').value=r.time;
+ if(!captureManualFields.has('quickAmount')&&Number.isFinite(r.amount)&&r.amount>=0)$('#quickAmount').value=r.amount;
+ if(!captureManualFields.has('quickPriority')&&['normal','high','urgent'].includes(r.priority))$('#quickPriority').value=r.priority;
+ if(!captureManualFields.has('quickTags')&&Array.isArray(r.tags))$('#quickTags').value=r.tags.filter(t=>typeof t==='string').slice(0,20).map(t=>t.slice(0,40)).join('，');
  captureParsed={...p,raw:text};$('#extractState').textContent='AI 建议已生成 · 请核对';document.querySelectorAll('[data-capture-type]').forEach(x=>x.classList.toggle('active',x.dataset.captureType===$('#quickType').value));renderCaptureTags()
  }catch(e){$('#extractState').textContent='保留本地识别结果';toast('AI 整理失败：'+e.message)}
 }
@@ -502,6 +512,7 @@ function syncNativeReminders(){
  };
  for(const x of vault.items){if(x.done){window.AndroidBridge.cancelReminder(x.id);continue}schedule(x.id,x.dueAt,x.type==='reminder'||['high','urgent'].includes(x.priority))}
  for(const x of vault.legacyRecords||[])schedule('legacy-'+x.id,x.dueDate&&!x.archived?x.dueDate+'T'+(cfg.defaultTime||'09:00')+':00':null,true)
+ for(const x of window.XuchengV31?.reminderRows(vault)||[])schedule(x.id,x.date+'T'+(cfg.defaultTime||'09:00')+':00',true);
  window.AndroidBridge.reconcileReminders?.(JSON.stringify(rows))
 }
 window.XuchengBackupFolderResult=(uri,name)=>{if(!vault)return;prefs().backup.folderUri=uri||'';prefs().backup.folderName=name||'已选择目录';persist().then(()=>{render();toast('备份目录已更新')})};

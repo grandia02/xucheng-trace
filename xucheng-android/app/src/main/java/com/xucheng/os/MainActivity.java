@@ -32,6 +32,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private static final int REQUEST_EXPORT_DOCUMENT_BUNDLE = 4107;
     private static final int REQUEST_IMPORT_DOCUMENT_BUNDLE = 4108;
     private static final int REQUEST_ON_DEVICE_AUDIO_PERMISSION = 4109;
+    private static final int REQUEST_LOCAL_MODEL = 4111;
+    private LocalModelEngine localModel;
     private static final String APP_HOST = "appassets.androidplatform.net";
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
@@ -45,6 +47,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        localModel=new LocalModelEngine(getApplicationContext());
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         initBiometric();
         getWindow().setStatusBarColor(0xFF183F34);
@@ -146,6 +149,13 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     }
 
     private class AndroidBridge {
+        @JavascriptInterface public boolean localModelSupported(){return localModel!=null&&localModel.supported();}
+        @JavascriptInterface public boolean localModelReady(){return localModel!=null&&localModel.ready();}
+        @JavascriptInterface public boolean localModelBusy(){return localModel!=null&&localModel.busy();}
+        @JavascriptInterface public void pickLocalModel(){runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");startActivityForResult(i,REQUEST_LOCAL_MODEL);}catch(Exception e){js("XuchengLocalModelStatus","","无法打开文件选择器");}});}
+        @JavascriptInterface public void downloadLocalModel(){localModel.download((m,e)->js("XuchengLocalModelStatus",m,e));}
+        @JavascriptInterface public void cancelLocalModel(){if(localModel!=null)localModel.cancel();}
+        @JavascriptInterface public void deleteLocalModel(){localModel.delete((m,e)->js("XuchengLocalModelStatus",m,e));}
         @JavascriptInterface public boolean hasBiometricUnlock(){return prefs().contains("bio_cipher");}
         @JavascriptInterface public boolean isBiometricAvailable(){return bioAvailable();}
         @JavascriptInterface public void enableBiometric(String pass){runOnUiThread(()->bioAuth(true,pass));}
@@ -280,7 +290,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private void requestAI(String raw){
         String id="";java.net.HttpURLConnection conn=null;
         try{
-            org.json.JSONObject q=new org.json.JSONObject(raw);id=q.getString("id");String mode=q.getString("mode"),base=q.getString("baseUrl").trim(),model=q.getString("model").trim(),key=q.optString("apiKey");
+            org.json.JSONObject q=new org.json.JSONObject(raw);id=q.getString("id");String mode=q.getString("mode");if("device".equals(mode)){String result=localModel.generate(q);js("XuchengAIResult",id,result,"");return;}String base=q.getString("baseUrl").trim(),model=q.getString("model").trim(),key=q.optString("apiKey");
             java.net.URL u=new java.net.URL(base);boolean https="https".equals(u.getProtocol()),http="http".equals(u.getProtocol());
             if(u.getUserInfo()!=null||u.getQuery()!=null||u.getRef()!=null||model.isEmpty())throw new IllegalArgumentException("无效网关地址或模型");
             if("cloud".equals(mode)){if(!https||!q.optBoolean("allowCloud"))throw new IllegalArgumentException("云端需要 HTTPS 与明确授权");}
@@ -692,6 +702,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if(requestCode==REQUEST_LOCAL_MODEL){if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null)localModel.importUri(data.getData(),(m,e)->js("XuchengLocalModelStatus",m,e));return;}
         if (requestCode == REQUEST_IMPORT_DOCUMENTS) {
             if (resultCode == RESULT_OK && data != null) {
                 java.util.ArrayList<Uri> uris = new java.util.ArrayList<>();
@@ -701,7 +712,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                     }
                 } else if (data.getData() != null) uris.add(data.getData());
                 new Thread(() -> importDocumentUris(uris), "xucheng-document-import").start();
-            }
+            } else { js("XuchengDocumentsImported","[]",""); }
         } else if (requestCode == REQUEST_EXPORT_DOCUMENT_BUNDLE) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 Uri target = data.getData(); String manifest = pendingDocumentManifest;
@@ -772,6 +783,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
     @Override protected void onDestroy() {
+        if(localModel!=null)localModel.cancel();
         if (fileCallback != null) fileCallback.onReceiveValue(null);
         stopVoiceInputInternal();
         stopAudioRecorder();
