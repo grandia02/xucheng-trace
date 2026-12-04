@@ -7,7 +7,7 @@
   function normalizeVault(input) {
     if (!input || typeof input !== 'object') throw new Error('Vault must be an object');
     const v = Object.assign({}, input);
-    v.version = 6;
+    v.version = 7;
     v.legacyRecords = array(v.legacyRecords).map(x => Object.assign({ spaceId: 'personal' }, x));
     v.assets = array(v.assets).map(x => Object.assign({ spaceId: 'personal', ownerType: 'personal', ownerName: '', kind: 'asset', category: 'other', currency: 'CNY', valuationHistory: [] }, x));
     v.spaces = array(v.spaces).length ? v.spaces : [
