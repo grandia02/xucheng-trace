@@ -137,7 +137,7 @@
     if (!result) return;
     const kind = result.dataset.v3Kind, id = result.dataset.id;
     searchDialog.close();
-    const views = { record: 'records', project: 'projects', document: 'documents', legacy: 'legacy' };
+    const views = { record: 'records', project: 'projects', document: 'documents', legacy: 'legacy', asset: 'assets' };
     window.setView(views[kind]);
     const actions = { record: 'record-open', project: 'project-open', document: 'doc-open', legacy: 'legacy-open' };
     setTimeout(() => openX2Action(actions[kind], id), 0);
@@ -183,6 +183,7 @@
     if(e.target.closest('[data-cal-today]')){calendarCursor=new Date();calendarCursor.setDate(1);calendarSelected=new Date().toISOString().slice(0,10);window.render();return;}
     const assetAdd=e.target.closest('[data-asset-add]');if(assetAdd){openAssetDialog();return;}
     const assetEdit=e.target.closest('[data-asset-edit]');if(assetEdit){openAssetDialog(assetEdit.dataset.assetEdit);return;}
+    const assetDelete=e.target.closest('[data-asset-delete]');if(assetDelete){const item=activeAssets().find(x=>x.id===assetDelete.dataset.assetDelete);if(item&&confirm('将“'+item.name+'”从资产清单中移除？历史估值不会用于资产统计。')){item.deletedAt=new Date().toISOString();await window.persist();window.render();window.toast('已移除资产记录');}return;}
     const ev=e.target.closest('[data-cal-kind]');if(ev){const kind=ev.dataset.calKind,id=ev.dataset.id;if(kind==='record'){window.setView('records');setTimeout(()=>openX2Action('record-open',id),0);}else if(kind==='legacy'){window.setView('legacy');setTimeout(()=>openX2Action('legacy-open',id),0);}else if(kind==='asset'){window.setView('assets');setTimeout(()=>openAssetDialog(id),0);}return;}
   },true);
   document.addEventListener('submit',async function(e){
@@ -199,8 +200,7 @@
   document.addEventListener('click',function(e){
     const legacyClose=e.target.closest('[data-action="legacy-close"]');
     if(legacyClose){const d=document.getElementById('legacyDialog');if(d?.open)d.close();e.preventDefault();e.stopImmediatePropagation();}
-    if(e.target instanceof HTMLDialogElement&&e.target.open&&e.target.id!=='x3SearchDialog'&&e.target.id!=='x3AssetDialog'&&e.target.id!=='legacyDialog'){if(e.target===e.target.ownerDocument.activeElement)return;}
-    if(e.target instanceof HTMLDialogElement&&e.target.id==='legacyDialog'&&e.target.open)e.target.close();
+    if(e.target instanceof HTMLDialogElement&&e.target.open)e.target.close();
   },true);
 
 })();
