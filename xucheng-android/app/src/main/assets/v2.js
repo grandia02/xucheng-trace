@@ -96,7 +96,8 @@ document.addEventListener('click',e=>{
  if(act==='doc-import'){importDocuments();e.stopImmediatePropagation();}
  if(act==='doc-import-project'){window.__xuchengImportProject=id;importDocuments();e.stopImmediatePropagation();}
  if(act==='doc-import-record'){window.__xuchengImportRecord=id;importDocuments();e.stopImmediatePropagation();}
- if(act==='doc-export'){exportDocs();e.stopImmediatePropagation();}\n if(act==='doc-import-bundle'){if(window.AndroidBridge?.importDocumentBundle)window.AndroidBridge.importDocumentBundle();else notify('原始文件包恢复仅支持 Android 版');e.stopImmediatePropagation();}
+ if(act==='doc-export'){exportDocs();e.stopImmediatePropagation();}
+ if(act==='doc-import-bundle'){if(window.AndroidBridge?.importDocumentBundle)window.AndroidBridge.importDocumentBundle();else notify('原始文件包恢复仅支持 Android 版');e.stopImmediatePropagation();}
  if(act==='folder-add'){const name=prompt('目录名称');if(name?.trim()){vault.documentFolders.push({id:uid(),spaceId:space(),name:name.trim(),parentId:null,createdAt:iso()});window.persist().then(window.render);}e.stopImmediatePropagation();}
  if(act==='folder-filter'){documentFolder=id;recycle=false;window.render();e.stopImmediatePropagation();}
  if(act==='doc-recycle'){recycle=true;documentFolder='all';window.render();e.stopImmediatePropagation();}
