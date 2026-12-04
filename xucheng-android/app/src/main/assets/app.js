@@ -410,7 +410,7 @@ let captureManualType=false,captureManualDomains=false,captureManualFields=new S
 let pressTimer=null,pressedLong=false,suppressClickUntil=0,hiddenAt=0;
 function openQuickAndRecognize(){
  if(!vault)return;
- if(window.AndroidBridge?.startVoiceInput){window.AndroidBridge.startVoiceInput();return}
+ if(window.AndroidBridge?.startVoiceInput){openQuick();window.AndroidBridge.startVoiceInput();return}
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){openQuick();toast('系统语音服务不可用，可使用输入法听写');return}
  const rec=new SR();rec.lang='zh-CN';rec.interimResults=false;
