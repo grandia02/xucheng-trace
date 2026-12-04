@@ -150,16 +150,17 @@
 
   // 3.0 Calendar and lightweight personal/family asset register.
   let calendarCursor = new Date(); calendarCursor.setDate(1);
-  let calendarSelected = new Date().toISOString().slice(0,10);
+  let calendarSelected = localToday();
   const money = n => new Intl.NumberFormat('zh-CN',{style:'currency',currency:'CNY',maximumFractionDigits:2}).format(Number(n)||0);
   const dateKey = (y,m,d) => String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  const localToday = () => { const d=new Date(); return dateKey(d.getFullYear(),d.getMonth()+1,d.getDate()); };
   function calendarMonthEvents(y,m){ return Core.calendarEvents(vault,spaceId(),y,m); }
   window.calendarView = function(){
     const y=calendarCursor.getFullYear(),m=calendarCursor.getMonth()+1;
     const first=new Date(y,m-1,1),offset=(first.getDay()+6)%7,days=new Date(y,m,0).getDate();
     const events=calendarMonthEvents(y,m),byDate={};events.forEach(e=>(byDate[e.date]||(byDate[e.date]=[])).push(e));
     const cells=[];for(let i=0;i<offset;i++)cells.push('<div class="x3-cal-cell is-blank"></div>');
-    for(let d=1;d<=days;d++){const key=dateKey(y,m,d),list=byDate[key]||[];cells.push('<button class="x3-cal-cell '+(key===calendarSelected?'is-selected ':'')+(key===new Date().toISOString().slice(0,10)?'is-today':'')+'" data-cal-day="'+key+'"><span class="x3-cal-day">'+d+'</span><span class="x3-cal-dots">'+list.slice(0,3).map(e=>'<i class="kind-'+esc(e.kind)+'"></i>').join('')+'</span><small>'+list.length+' 项</small></button>');}
+    for(let d=1;d<=days;d++){const key=dateKey(y,m,d),list=byDate[key]||[];cells.push('<button class="x3-cal-cell '+(key===calendarSelected?'is-selected ':'')+(key===localToday()?'is-today':'')+'" data-cal-day="'+key+'"><span class="x3-cal-day">'+d+'</span><span class="x3-cal-dots">'+list.slice(0,3).map(e=>'<i class="kind-'+esc(e.kind)+'"></i>').join('')+'</span><small>'+list.length+' 项</small></button>');}
     const selected=(byDate[calendarSelected]||[]).map(e=>'<button class="x3-cal-event" data-cal-kind="'+esc(e.kind)+'" data-id="'+esc(e.id)+'"><span class="x3-cal-event-dot kind-'+esc(e.kind)+'"></span><span class="x3-cal-event-copy"><b>'+esc(e.title)+'</b><small>'+esc(({record:'任务 / 日程',legacy:'人生交接',asset:'资产复核'}[e.kind]||'事项'))+'</small></span><i>›</i></button>').join('');
     return '<div class="view-header"><div><p class="eyebrow">PERSONAL CALENDAR</p><h1>生活日历</h1><p>把任务、事件、交接日期和资产复核放在同一条时间线上。</p></div><button class="primary" data-action="quick">＋ 添加事项</button></div><section class="panel x3-calendar-panel"><div class="x3-cal-toolbar"><button class="secondary" data-cal-nav="-1" aria-label="上个月">‹</button><h2>'+y+'年 '+m+'月</h2><button class="secondary" data-cal-nav="1" aria-label="下个月">›</button><button class="text-link" data-cal-today>今天</button></div><div class="x3-cal-weekdays">'+['一','二','三','四','五','六','日'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="x3-cal-grid">'+cells.join('')+'</div><div class="x3-cal-legend"><span><i class="kind-record"></i>日程/待办</span><span><i class="kind-legacy"></i>交接日期</span><span><i class="kind-asset"></i>资产复核</span></div></section><section class="x3-section"><div class="x3-section-head"><div><h2>'+esc(calendarSelected)+'</h2><p>选中日期的安排</p></div><span class="pill">'+(byDate[calendarSelected]||[]).length+' 项</span></div>'+(selected||'<div class="panel x3-empty">这一天没有安排。可以安心留白。</div>')+'</section>';
   };
@@ -181,7 +182,7 @@
     const close=e.target.closest('[data-x3-close]');if(close){const d=close.closest('dialog');if(d?.open)d.close();e.preventDefault();return;}
     const cal=e.target.closest('[data-cal-day]');if(cal){calendarSelected=cal.dataset.calDay;window.render();return;}
     const nav=e.target.closest('[data-cal-nav]');if(nav){calendarCursor.setMonth(calendarCursor.getMonth()+Number(nav.dataset.calNav));window.render();return;}
-    if(e.target.closest('[data-cal-today]')){calendarCursor=new Date();calendarCursor.setDate(1);calendarSelected=new Date().toISOString().slice(0,10);window.render();return;}
+    if(e.target.closest('[data-cal-today]')){calendarCursor=new Date();calendarCursor.setDate(1);calendarSelected=localToday();window.render();return;}
     const assetAdd=e.target.closest('[data-asset-add]');if(assetAdd){openAssetDialog();return;}
     const assetEdit=e.target.closest('[data-asset-edit]');if(assetEdit){openAssetDialog(assetEdit.dataset.assetEdit);return;}
     const assetDelete=e.target.closest('[data-asset-delete]');if(assetDelete){const item=activeAssets().find(x=>x.id===assetDelete.dataset.assetDelete);if(item&&confirm('将“'+item.name+'”从资产清单中移除？历史估值不会用于资产统计。')){item.deletedAt=new Date().toISOString();await window.persist();window.render();window.toast('已移除资产记录');}return;}
