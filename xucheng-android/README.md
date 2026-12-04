@@ -70,3 +70,10 @@
 - APK SHA-256: 57940122f748883681172601c29afe34e7b8ca94b3f8cce10d5274af6bc74c39。
 - Debug signer certificate SHA-256: 379e98ce7689896b402417df80e4f7135052b9900933549149608a225da79efc。
 - CI 已创建并缓存 xucheng-os3-debug-signing-v1，后续构建将验证签名连续性。
+
+## JKS 签名构建记录
+- CI run: 47270169026。
+- APK SHA-256: 2bbc2090685f99a08eefa9e06b4da52b5306d8588725b7eb4610b3740bf7e7fe。
+- Source ZIP SHA-256: a82c4357cb5edb21e2401f89883173b502ee3a265ad1cf0c489f66d6b0a1fb49。
+- Debug signer SHA-256: 2e144f2595f3fa0e4a56d4624dd6ea993f91ceaec2e1f5dce607b5b0199a8572。
+- 本轮 keytool JKS 指纹与 APK signer 指纹一致；下一轮缓存命中构建将验证签名连续性。

@@ -46,3 +46,9 @@
 - 第二次构建虽然恢复到缓存，但 APK 证书指纹仍改变，说明仅恢复文件不能证明 Gradle 实际使用了它。
 - 根因处理：为 debug build type 显式配置 stableDebug，固定 JKS 类型、文件路径、alias 与密码；CI 改用独立 JKS cache key。
 - 构建日志同时输出缓存密钥证书指纹，交付前要求其与 APK signer fingerprint 完全一致，并通过下一次缓存命中构建验证连续性。
+
+## 第七轮：JKS 显式签名配置
+- 新建独立 JKS cache key，并在 Gradle debug buildType 显式绑定稳定 keystore 路径、JKS 类型、alias 与密码。
+- 首次 JKS 构建成功；keytool SHA-256 与 APK signer SHA-256 一致：2e144f2595f3fa0e4a56d4624dd6ea993f91ceaec2e1f5dce607b5b0199a8572。
+- 本轮 APK SHA-256：2bbc2090685f99a08eefa9e06b4da52b5306d8588725b7eb4610b3740bf7e7fe。
+- 需要下一次构建命中同一 JKS cache key，并再次得到相同 signer 指纹，才能关闭签名连续性问题。
