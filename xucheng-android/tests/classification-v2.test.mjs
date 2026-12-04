@@ -13,6 +13,7 @@ assert.equal(mixed.segments.length, 3, '逗号分隔的多项活动应形成三�
 
 const workStress = classifyOne('今天项目工作压力很大');
 assert.ok(!workStress.domains.includes('body'), '工作压力不能仅凭“压力”一词误归身体领域');
+assert.ok(!workStress.tags.includes('主观状态'), '工作压力不应生成健康主观状态标签');
 
 const measuredStress = classifyOne('今天压力评分8分，精力评分3分');
 assert.ok(measuredStress.domains.includes('body'), '明确的主观健康观测应归入身体领域');
