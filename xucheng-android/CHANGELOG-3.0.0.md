@@ -31,3 +31,9 @@
 - CI 缓存固定的 3.0 debug keystore，便于同一分支后续测试版本保持签名连续。
 
 - Gradle 显式绑定 JKS debug keystore，CI 缓存键升级为 xucheng-os3-debug-signing-jks-v1，避免默认 debug 签名回退。
+
+
+## 3.0.0 追加开发轮次
+- 增加生活日历（月视图）及资产/负债盘点模块。
+- 修复人生交接弹窗关闭事件的兜底处理。
+- 新增资产数据 schema v7 兼容迁移与日历/资产查询测试。
