@@ -109,7 +109,7 @@ window.extractCapture=function(raw){
  if(!local)return parsed;
  parsed.domains=local.domains;
  parsed.domain=local.primaryDomain;
- parsed.tags=[...new Set([...(parsed.tags||[]),...local.tags])];
+ parsed.tags=[...new Set(local.tags)];
  parsed.evidence=local.evidence;
  parsed.segments=local.segments;
  parsed.confidence=local.domains.length>1?'多领域本地识别 · '+local.confidence+'置信':(local.confidence==='低'?'分类待确认 · 低置信':'本地规则识别 · '+local.confidence+'置信');
