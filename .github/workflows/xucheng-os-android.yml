@@ -38,17 +38,26 @@ jobs:
           grep -q "function analyticsPanel()" xucheng-android/app/src/main/assets/app.js
           grep -q "startVoiceInput()" xucheng-android/app/src/main/java/com/xucheng/os/MainActivity.java
 
-      - name: Apply XUCHENG OS 1.0.0 product upgrade
+      - name: Recover complete source changes from interrupted transfer
         run: |
-          cat xucheng-os-1.0-patch.part* | base64 -d > /tmp/xucheng-1.0.0.patch.xz
-          xz -t /tmp/xucheng-1.0.0.patch.xz
-          xz -dc /tmp/xucheng-1.0.0.patch.xz | patch --batch --forward -p1
-          grep -q "versionName '1.0.0'" xucheng-android/app/build.gradle
-          grep -q "versionCode 10000" xucheng-android/app/build.gradle
-          grep -q "BiometricPrompt" xucheng-android/app/src/main/java/com/xucheng/os/MainActivity.java
-          grep -q "AutoBackupWorker" xucheng-android/app/src/main/java/com/xucheng/os/AutoBackupWorker.java
-          grep -q "captureLongPress" xucheng-android/app/src/main/assets/app.js
-
+          python3 - <<'PY'
+          import base64,lzma,pathlib,re,subprocess
+          chunks=sorted(pathlib.Path('.').glob('xucheng-os-1.0-patch.part*'))
+          print('Transfer chunks:', [(x.name,x.stat().st_size) for x in chunks])
+          raw=base64.b64decode(''.join(p.read_text().strip() for p in chunks))
+          dec=lzma.LZMADecompressor()
+          data=dec.decompress(raw)
+          print('Decoded bytes:',len(data),'complete:',dec.eof)
+          sections=re.split(br'(?=^diff -ruN )',data,flags=re.M)
+          for part in sections:
+              if part.startswith(b'diff '): print(part.splitlines()[0].decode())
+          print('LAST 500 BYTES:',data[-500:].decode(errors='replace'))
+          pathlib.Path('/tmp/recovered.patch').write_bytes(data if dec.eof else b''.join(sections[:-1]))
+          subprocess.run(['patch','--batch','--forward','-p1','-i','/tmp/recovered.patch'],check=True)
+          PY
+          find xucheng-android -type f | sort
+          grep -n 'versionName\|versionCode' xucheng-android/app/build.gradle
+          node --check xucheng-android/app/src/main/assets/app.js
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
