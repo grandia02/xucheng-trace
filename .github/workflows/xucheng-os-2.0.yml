@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: xucheng-os-2-\${{ github.ref }}
+  group: xucheng-os-2-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -29,18 +29,20 @@ jobs:
       - name: Materialize and verify 2.0 feature layer
         run: |
           set -euo pipefail
-          test -s xucheng-android/v2src/v2.js.gz.b64
-          base64 -d xucheng-android/v2src/v2.js.gz.b64 | gzip -dc > xucheng-android/app/src/main/assets/v2.js
+          if [ -s xucheng-android/v2src/v2.js.gz.b64 ]; then
+            base64 -d xucheng-android/v2src/v2.js.gz.b64 | gzip -dc > xucheng-android/app/src/main/assets/v2.js
+            rm -rf xucheng-android/v2src
+          fi
           test -s xucheng-android/app/src/main/assets/v2.js
           node --check xucheng-android/app/src/main/assets/app.js
           node --check xucheng-android/app/src/main/assets/v2.js
-          rm -rf xucheng-android/v2src
           git config user.name "XUCHENG Build"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f xucheng-android/app/src/main/assets/v2.js
-          git add -A xucheng-android/v2src
-          git commit -m "Materialize XUCHENG OS 2.0 feature layer [skip ci]" || true
-          git push origin HEAD:feature/xucheng-os-2.0-implementation
+          if ! git diff --cached --quiet; then
+            git commit -m "Materialize XUCHENG OS 2.0 feature layer [skip ci]"
+            git push origin HEAD:feature/xucheng-os-2.0-implementation
+          fi
       - name: Reuse hosted Android SDK
         run: |
           SDK_ROOT="$ANDROID_HOME"
