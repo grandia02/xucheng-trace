@@ -649,7 +649,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                     break;
                 }
             }
-            if (result.length() == 0 && stream != null && voiceActive) {
+            if (result.length() == 0 && stream != null) {
                 stream.inputFinished();
                 while (sherpaRecognizer.isReady(stream)) sherpaRecognizer.decode(stream);
                 String tail = sherpaRecognizer.getResult(stream).getText();
