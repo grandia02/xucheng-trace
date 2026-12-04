@@ -1,4 +1,4 @@
-name: XUCHENG OS 2.0 Android delivery
+name: XUCHENG OS 2.0.1 Android delivery
 on:
   push:
     branches: [feature/xucheng-os-2.0-implementation]
@@ -43,6 +43,32 @@ jobs:
             git commit -m "Materialize XUCHENG OS 2.0 feature layer [skip ci]"
             git push origin HEAD:feature/xucheng-os-2.0-implementation
           fi
+      - name: Bundle Chinese offline speech model
+        run: |
+          set -euo pipefail
+          MODEL_DIR=xucheng-android/app/src/main/assets/sherpa-zh
+          if [ ! -s "$MODEL_DIR/encoder.onnx" ] || [ ! -s "$MODEL_DIR/decoder.onnx" ] || [ ! -s "$MODEL_DIR/joiner.onnx" ] || [ ! -s "$MODEL_DIR/tokens.txt" ]; then
+            mkdir -p "$MODEL_DIR" /tmp/xucheng-sherpa-model
+            curl -L --fail --retry 3 --retry-delay 2 -o /tmp/xucheng-sherpa-model.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23-mobile.tar.bz2"
+            tar -xjf /tmp/xucheng-sherpa-model.tar.bz2 -C /tmp/xucheng-sherpa-model
+            ENCODER="$(find /tmp/xucheng-sherpa-model -type f -name 'encoder*.onnx' | head -n 1)"
+            DECODER="$(find /tmp/xucheng-sherpa-model -type f -name 'decoder*.onnx' | head -n 1)"
+            JOINER="$(find /tmp/xucheng-sherpa-model -type f -name 'joiner*.onnx' | head -n 1)"
+            TOKENS="$(find /tmp/xucheng-sherpa-model -type f -name 'tokens.txt' | head -n 1)"
+            test -s "$ENCODER" && test -s "$DECODER" && test -s "$JOINER" && test -s "$TOKENS"
+            cp "$ENCODER" "$MODEL_DIR/encoder.onnx"
+            cp "$DECODER" "$MODEL_DIR/decoder.onnx"
+            cp "$JOINER" "$MODEL_DIR/joiner.onnx"
+            cp "$TOKENS" "$MODEL_DIR/tokens.txt"
+            git config user.name "XUCHENG Build"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -f "$MODEL_DIR"
+            if ! git diff --cached --quiet; then
+              git commit -m "Bundle Sherpa Chinese offline ASR model [skip ci]"
+              git push origin HEAD:feature/xucheng-os-2.0-implementation
+            fi
+          fi
+          sha256sum "$MODEL_DIR"/*
       - name: Reuse hosted Android SDK
         run: |
           SDK_ROOT="$ANDROID_HOME"
@@ -76,22 +102,22 @@ jobs:
           mkdir -p delivery
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK" | tee delivery/signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > delivery/app-badging.txt
-          grep -q "versionName='2.0.0'" delivery/app-badging.txt
-          grep -q "versionCode='200000'" delivery/app-badging.txt
+          grep -q "versionName='2.0.1'" delivery/app-badging.txt
+          grep -q "versionCode='200100'" delivery/app-badging.txt
           grep -q "name='com.xucheng.os'" delivery/app-badging.txt
-          for asset in app.js v2.js v2.css classifier.js index.html; do
+          for asset in app.js v2.js v2.css classifier.js index.html sw.js sherpa-zh/encoder.onnx sherpa-zh/decoder.onnx sherpa-zh/joiner.onnx sherpa-zh/tokens.txt; do
             unzip -p "$APK" "assets/$asset" > "/tmp/$asset"
             cmp "/tmp/$asset" "xucheng-android/app/src/main/assets/$asset"
           done
-          cp "$APK" delivery/XUCHENG-OS-2.0.0-debug.apk
+          cp "$APK" delivery/XUCHENG-OS-2.0.1-debug.apk
           (cd delivery && sha256sum XUCHENG-OS-2.0.0-debug.apk > SHA256SUMS.txt)
           cat delivery/SHA256SUMS.txt
           head -1 delivery/app-badging.txt
           ls -lh delivery/XUCHENG-OS-2.0.0-debug.apk
-          zip -qr delivery/XUCHENG-OS-2.0.0-source.zip xucheng-android -x '*/build/*' '*/.gradle/*'
+          zip -qr delivery/XUCHENG-OS-2.0.1-source.zip xucheng-android -x '*/build/*' '*/.gradle/*'
       - uses: actions/upload-artifact@v4
         with:
-          name: XUCHENG-OS-2.0.0-Android-delivery
+          name: XUCHENG-OS-2.0.1-Android-delivery
           path: delivery/
           if-no-files-found: error
           retention-days: 30
