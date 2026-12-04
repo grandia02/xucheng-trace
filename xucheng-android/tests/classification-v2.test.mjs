@@ -1,5 +1,6 @@
-const assert = require('node:assert/strict');
-const { classify, classifyOne, splitSegments } = require('../app/src/main/assets/classifier.js');
+import assert from 'node:assert/strict';
+import classifier from '../app/src/main/assets/classifier.js';
+const { classify, classifyOne, splitSegments } = classifier;
 
 const mixed = classify('今天走路4200步，午餐花了38元，晚上练字30分钟');
 assert.ok(mixed.domains.includes('body'), '步行应归入身体领域');
