@@ -91,7 +91,7 @@ public class AutoBackupWorker extends Worker {
    String key=d.optString("storageKey","");
    if(!safeStorageKey(key))continue;
    File file=new File(docsDir,key);
-   if(file.isFile()&&file.getCanonicalParentFile().equals(docsDir.getCanonicalFile()))available.put(d);
+   if(file.isFile()&&file.getCanonicalFile().getParentFile().equals(docsDir.getCanonicalFile()))available.put(d);
   }
   if(available.length()==0)return null;
   JSONObject manifest=new JSONObject()
