@@ -72,7 +72,7 @@ public class AutoBackupWorker extends Worker {
    return Result.retry();
   }
  }
- private static void copyToFolder(Context c,DocumentFile folder,File source,String name,String mime)throws IOException{
+ private static void copyToFolder(Context c,DocumentFile folder,File source,String name,String mime)throws Exception{
   DocumentFile dest=folder.createFile(mime,name);
   if(dest==null)throw new IOException("Cannot create backup file: "+name);
   try(InputStream in=new FileInputStream(source);OutputStream out=c.getContentResolver().openOutputStream(dest.getUri(),"w")){
