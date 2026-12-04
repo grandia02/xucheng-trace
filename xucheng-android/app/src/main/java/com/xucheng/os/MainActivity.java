@@ -28,11 +28,17 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private static final int REQUEST_OPEN = 4101;
     private static final int REQUEST_SAVE = 4102;
     private static final int REQUEST_VOICE = 4103;
+    private static final int REQUEST_IMPORT_DOCUMENTS = 4106;
+    private static final int REQUEST_EXPORT_DOCUMENT_BUNDLE = 4107;
+    private static final int REQUEST_IMPORT_DOCUMENT_BUNDLE = 4108;
+    private static final int REQUEST_ON_DEVICE_AUDIO_PERMISSION = 4109;
     private static final String APP_HOST = "appassets.androidplatform.net";
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
     private byte[] pendingSave;
     private String pendingMime = "application/octet-stream";
+    private String pendingDocumentManifest = "[]";
+    private android.speech.SpeechRecognizer onDeviceRecognizer;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -57,6 +63,13 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                 Uri uri = request.getUrl();
                 if (!"https".equals(uri.getScheme()) || !APP_HOST.equals(uri.getHost())) return blocked();
                 String path = uri.getPath();
+                if (path != null && path.startsWith("/media/")) {
+                    String id = path.substring("/media/".length());
+                    java.io.File file = findStoredDocument(id);
+                    if (file == null || !file.isFile()) return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+                    try { return new WebResourceResponse(mime(file.getName()), null, new java.io.FileInputStream(file)); }
+                    catch (Exception e) { return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0])); }
+                }
                 if (path == null || path.equals("/") || path.equals("/assets/")) path = "/assets/index.html";
                 if (!path.startsWith("/assets/") || path.contains("..")) return blocked();
                 String name = path.substring("/assets/".length());
@@ -117,6 +130,15 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (n.endsWith(".css")) return "text/css";
         if (n.endsWith(".svg")) return "image/svg+xml";
         if (n.endsWith(".json") || n.endsWith(".webmanifest")) return "application/json";
+        if (n.endsWith(".png")) return "image/png";
+        if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
+        if (n.endsWith(".webp")) return "image/webp";
+        if (n.endsWith(".gif")) return "image/gif";
+        if (n.endsWith(".svg")) return "image/svg+xml";
+        if (n.endsWith(".pdf")) return "application/pdf";
+        if (n.endsWith(".mp3")) return "audio/mpeg";
+        if (n.endsWith(".m4a")) return "audio/mp4";
+        if (n.endsWith(".mp4")) return "video/mp4";
         return "application/octet-stream";
     }
 
@@ -138,22 +160,15 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         @JavascriptInterface public void reconcileReminders(String ids){runOnUiThread(()->reconcile(ids));}
         @JavascriptInterface public void aiChat(String json){new Thread(()->requestAI(json),"xucheng-ai").start();}
 
-        @JavascriptInterface public void startVoiceInput() {
-            runOnUiThread(() -> {
-                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN");
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "zh-CN");
-                intent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false);
-                intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "请说出要记录的内容");
-                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-                try { startActivityForResult(intent, REQUEST_VOICE); }
-                catch (ActivityNotFoundException e) {
-                    webView.evaluateJavascript("window.XuchengVoiceResult('', '本机没有可用的语音识别服务，请使用键盘语音输入')", null);
-                }
-            });
-        }
+        @JavascriptInterface public void startVoiceInput() { runOnUiThread(() -> startOnDeviceSpeech()); }
+
+        @JavascriptInterface public void pickDocuments() { runOnUiThread(() -> beginPickDocuments()); }
+        @JavascriptInterface public void openStoredDocument(String id, String mime) { runOnUiThread(() -> openStoredDocumentFile(id, mime)); }
+        @JavascriptInterface public void deleteStoredDocument(String id) { deleteStoredDocumentFile(id); }
+        @JavascriptInterface public void exportDocumentBundle(String manifest) { runOnUiThread(() -> beginExportDocumentBundle(manifest)); }
+        @JavascriptInterface public void importDocumentBundle() { runOnUiThread(() -> beginImportDocumentBundle()); }
+        @JavascriptInterface public void copySensitiveToClipboard(String value, int seconds) { runOnUiThread(() -> copySensitive(value, seconds)); }
+        @JavascriptInterface public void setSystemBarsTheme(boolean dark) { runOnUiThread(() -> setBarsTheme(dark)); }
 
         @JavascriptInterface public void saveFile(String name, String base64, String mime) {
             try {
@@ -287,9 +302,324 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         catch (ActivityNotFoundException e) { pendingSave = null; Toast.makeText(this, "系统不支持选择保存位置", Toast.LENGTH_LONG).show(); }
     }
 
+
+    private java.io.File documentsDir() {
+        java.io.File dir = new java.io.File(getFilesDir(), "xucheng-documents");
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
+    }
+    private boolean safeDocumentId(String id) {
+        return id != null && id.matches("[0-9a-fA-F-]{36}");
+    }
+    private boolean safeStorageKey(String key) {
+        return key != null && key.matches("[0-9a-fA-F-]{36}(\\.[A-Za-z0-9]{1,10})?");
+    }
+    private java.io.File findStoredDocument(String id) {
+        if (!safeDocumentId(id)) return null;
+        java.io.File dir = documentsDir();
+        java.io.File[] files = dir.listFiles((d, name) -> name.equals(id) || name.startsWith(id + "."));
+        return files == null || files.length == 0 ? null : files[0];
+    }
+    private void beginPickDocuments() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivityForResult(intent, REQUEST_IMPORT_DOCUMENTS); }
+        catch (ActivityNotFoundException e) { js("XuchengDocumentsImported", "[]", "没有可用的文件选择器"); }
+    }
+    private String queryDisplayName(Uri uri) {
+        try (android.database.Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int col = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (col >= 0) return cursor.getString(col);
+            }
+        } catch (Exception ignored) {}
+        String last = uri.getLastPathSegment();
+        return last == null ? "document" : last;
+    }
+    private String safeFileName(String name) {
+        String n = name == null ? "document" : name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim();
+        if (n.isEmpty() || ".".equals(n) || "..".equals(n)) n = "document";
+        return n.length() > 180 ? n.substring(n.length() - 180) : n;
+    }
+    private String extensionOf(String name) {
+        int i = name == null ? -1 : name.lastIndexOf('.');
+        if (i < 0 || i == name.length() - 1) return "";
+        String ext = name.substring(i + 1).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        return ext.length() > 10 ? ext.substring(0, 10) : ext;
+    }
+    private String sha256(java.io.File file) throws Exception {
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        try (java.io.InputStream in = new java.io.FileInputStream(file)) {
+            byte[] buf = new byte[65536]; int n;
+            while ((n = in.read(buf)) != -1) md.update(buf, 0, n);
+        }
+        StringBuilder out = new StringBuilder();
+        for (byte b : md.digest()) out.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+        return out.toString();
+    }
+    private org.json.JSONObject importOneDocument(Uri uri) throws Exception {
+        String name = safeFileName(queryDisplayName(uri));
+        String mimeType = getContentResolver().getType(uri);
+        if (mimeType == null || mimeType.isEmpty()) mimeType = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(extensionOf(name));
+        if (mimeType == null || mimeType.isEmpty()) mimeType = "application/octet-stream";
+        String id = java.util.UUID.randomUUID().toString();
+        String ext = extensionOf(name);
+        String storageKey = id + (ext.isEmpty() ? "" : "." + ext);
+        java.io.File target = new java.io.File(documentsDir(), storageKey);
+        java.io.File temp = new java.io.File(documentsDir(), storageKey + ".importing");
+        long total = 0;
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri);
+             java.io.FileOutputStream out = new java.io.FileOutputStream(temp)) {
+            if (in == null) throw new IllegalStateException("无法读取所选文件");
+            byte[] buf = new byte[65536]; int n;
+            while ((n = in.read(buf)) != -1) {
+                total += n;
+                if (total > 268435456L) throw new IllegalStateException("单个文件超过 256 MB 限制");
+                out.write(buf, 0, n);
+            }
+            out.getFD().sync();
+        } catch (Exception e) { temp.delete(); throw e; }
+        if (!temp.renameTo(target)) { temp.delete(); throw new IllegalStateException("无法保存到应用私有目录"); }
+        return new org.json.JSONObject()
+            .put("id", id).put("name", name).put("mime", mimeType)
+            .put("size", target.length()).put("sha256", sha256(target))
+            .put("storageKey", storageKey).put("createdAt", java.time.Instant.now().toString());
+    }
+    private void importDocumentUris(java.util.ArrayList<Uri> uris) {
+        org.json.JSONArray result = new org.json.JSONArray();
+        try {
+            for (Uri uri : uris) result.put(importOneDocument(uri));
+            js("XuchengDocumentsImported", result.toString(), "");
+        } catch (Exception e) {
+            js("XuchengDocumentsImported", result.toString(), e.getMessage() == null ? "文件导入失败" : e.getMessage());
+        }
+    }
+    private void openStoredDocumentFile(String id, String mimeType) {
+        try {
+            java.io.File file = findStoredDocument(id);
+            if (file == null || !file.isFile()) { Toast.makeText(this, "文件本体不存在，请恢复原始文件包", Toast.LENGTH_LONG).show(); return; }
+            Uri uri = androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".files", file);
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, mimeType == null || mimeType.isEmpty() ? mime(file.getName()) : mimeType);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(intent, "打开文件"));
+        } catch (Exception e) { Toast.makeText(this, "没有可打开此文件的应用，或文件授权失败", Toast.LENGTH_LONG).show(); }
+    }
+    private void deleteStoredDocumentFile(String id) {
+        java.io.File file = findStoredDocument(id);
+        if (file != null && file.isFile()) file.delete();
+    }
+    private void beginExportDocumentBundle(String manifest) {
+        pendingDocumentManifest = manifest == null ? "[]" : manifest;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/zip");
+        intent.putExtra(Intent.EXTRA_TITLE, "XUCHENG-original-files-" + java.time.LocalDate.now() + ".zip");
+        try { startActivityForResult(intent, REQUEST_EXPORT_DOCUMENT_BUNDLE); }
+        catch (ActivityNotFoundException e) { js("XuchengDocumentBundleImported", "[]", "系统不支持创建 ZIP 文件"); }
+    }
+    private void writeDocumentBundle(Uri targetUri, String rawManifest) {
+        try {
+            org.json.JSONArray docs = new org.json.JSONArray(rawManifest);
+            org.json.JSONObject manifest = new org.json.JSONObject()
+                .put("format", "XUCHENG-ORIGINAL-DOCUMENT-BUNDLE")
+                .put("version", 1).put("createdAt", java.time.Instant.now().toString())
+                .put("documents", docs);
+            try (OutputStream raw = getContentResolver().openOutputStream(targetUri);
+                 java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(raw)) {
+                if (raw == null) throw new IllegalStateException("无法创建目标文件");
+                zip.putNextEntry(new java.util.zip.ZipEntry("manifest.json"));
+                zip.write(manifest.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                zip.closeEntry();
+                byte[] buf = new byte[65536];
+                for (int i = 0; i < docs.length(); i++) {
+                    org.json.JSONObject d = docs.getJSONObject(i);
+                    String key = d.optString("storageKey", "");
+                    if (!safeStorageKey(key)) continue;
+                    java.io.File file = new java.io.File(documentsDir(), key);
+                    if (!file.isFile()) continue;
+                    zip.putNextEntry(new java.util.zip.ZipEntry("files/" + key));
+                    try (java.io.InputStream in = new java.io.FileInputStream(file)) {
+                        int n; while ((n = in.read(buf)) != -1) zip.write(buf, 0, n);
+                    }
+                    zip.closeEntry();
+                }
+                zip.finish();
+            }
+            runOnUiThread(() -> Toast.makeText(this, "原始文件包已导出（未加密）", Toast.LENGTH_LONG).show());
+        } catch (Exception e) {
+            runOnUiThread(() -> Toast.makeText(this, "文件包导出失败：" + e.getMessage(), Toast.LENGTH_LONG).show());
+        }
+    }
+    private void beginImportDocumentBundle() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/zip");
+        try { startActivityForResult(intent, REQUEST_IMPORT_DOCUMENT_BUNDLE); }
+        catch (ActivityNotFoundException e) { js("XuchengDocumentBundleImported", "[]", "系统没有可用的文件选择器"); }
+    }
+    private void restoreDocumentBundle(Uri sourceUri) {
+        java.io.File tempDir = new java.io.File(documentsDir(), ".restore-" + java.util.UUID.randomUUID());
+        tempDir.mkdirs();
+        try {
+            String manifestText = null;
+            long total = 0; int count = 0;
+            try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(getContentResolver().openInputStream(sourceUri))) {
+                java.util.zip.ZipEntry entry;
+                byte[] buf = new byte[65536];
+                while ((entry = zip.getNextEntry()) != null) {
+                    String name = entry.getName();
+                    if (entry.isDirectory()) { zip.closeEntry(); continue; }
+                    if ("manifest.json".equals(name)) {
+                        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                        int n; while ((n = zip.read(buf)) != -1) { if (out.size() + n > 2097152) throw new IllegalStateException("文件清单过大"); out.write(buf, 0, n); }
+                        manifestText = out.toString("UTF-8");
+                    } else if (name.startsWith("files/") && safeStorageKey(name.substring(6))) {
+                        if (++count > 1000) throw new IllegalStateException("文件数量超过限制");
+                        java.io.File outFile = new java.io.File(tempDir, name.substring(6));
+                        try (java.io.FileOutputStream out = new java.io.FileOutputStream(outFile)) {
+                            int n; while ((n = zip.read(buf)) != -1) {
+                                total += n; if (total > 1073741824L) throw new IllegalStateException("文件包超过 1 GB 限制");
+                                out.write(buf, 0, n);
+                            }
+                        }
+                    }
+                    zip.closeEntry();
+                }
+            }
+            if (manifestText == null) throw new IllegalStateException("缺少 manifest.json");
+            org.json.JSONObject manifest = new org.json.JSONObject(manifestText);
+            if (!"XUCHENG-ORIGINAL-DOCUMENT-BUNDLE".equals(manifest.optString("format")) || manifest.optInt("version") != 1) throw new IllegalStateException("不支持的原始文件包格式");
+            org.json.JSONArray docs = manifest.getJSONArray("documents");
+            org.json.JSONArray restored = new org.json.JSONArray();
+            for (int i = 0; i < docs.length(); i++) {
+                org.json.JSONObject d = docs.getJSONObject(i);
+                String key = d.optString("storageKey", "");
+                if (!safeStorageKey(key)) throw new IllegalStateException("文件清单包含无效路径");
+                java.io.File staged = new java.io.File(tempDir, key);
+                if (!staged.isFile()) throw new IllegalStateException("文件包缺少：" + d.optString("name", key));
+                String actualHash = sha256(staged);
+                String expectedHash = d.optString("sha256", "");
+                if (!expectedHash.isEmpty() && !expectedHash.equalsIgnoreCase(actualHash)) throw new IllegalStateException("文件完整性校验失败：" + d.optString("name", key));
+                java.io.File dest = new java.io.File(documentsDir(), key);
+                if (dest.exists()) dest.delete();
+                if (!staged.renameTo(dest)) throw new IllegalStateException("无法恢复文件：" + key);
+                d.put("sha256", actualHash).put("size", dest.length());
+                restored.put(d);
+            }
+            js("XuchengDocumentBundleImported", restored.toString(), "");
+            runOnUiThread(() -> Toast.makeText(this, "原始文件包恢复并校验完成", Toast.LENGTH_LONG).show());
+        } catch (Exception e) {
+            js("XuchengDocumentBundleImported", "[]", e.getMessage() == null ? "原始文件包恢复失败" : e.getMessage());
+        } finally { deleteRecursive(tempDir); }
+    }
+    private void deleteRecursive(java.io.File file) {
+        if (file == null || !file.exists()) return;
+        java.io.File[] children = file.listFiles();
+        if (children != null) for (java.io.File child : children) deleteRecursive(child);
+        file.delete();
+    }
+    private void copySensitive(String value, int seconds) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+        if (cm == null) return;
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("XUCHENG sensitive value", value == null ? "" : value));
+        int delay = Math.max(10, Math.min(120, seconds));
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            try {
+                if (cm.hasPrimaryClip() && cm.getPrimaryClip() != null) {
+                    CharSequence current = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                    if (value != null && value.contentEquals(current)) {
+                        if (android.os.Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip();
+                        else cm.setPrimaryClip(android.content.ClipData.newPlainText("", ""));
+                    }
+                }
+            } catch (Exception ignored) {}
+        }, delay * 1000L);
+    }
+    private void setBarsTheme(boolean dark) {
+        getWindow().setStatusBarColor(dark ? 0xFF101A16 : 0xFF183F34);
+        getWindow().setNavigationBarColor(dark ? 0xFF0B120F : 0xFF102B22);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            int flags = dark ? 0 : android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            getWindow().getDecorView().setSystemUiVisibility(flags);
+        }
+    }
+    private void startOnDeviceSpeech() {
+        if (android.os.Build.VERSION.SDK_INT < 31 || !android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            js("XuchengVoiceResult", "", "此设备没有可用的系统离线语音识别引擎。序程不会调用 Google 或在线识别服务，请使用键盘语音输入或安装本地中文语音模型。");
+            return;
+        }
+        if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQUEST_ON_DEVICE_AUDIO_PERMISSION);
+            return;
+        }
+        try {
+            if (onDeviceRecognizer != null) { onDeviceRecognizer.destroy(); onDeviceRecognizer = null; }
+            onDeviceRecognizer = android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+            onDeviceRecognizer.setRecognitionListener(new android.speech.RecognitionListener() {
+                @Override public void onReadyForSpeech(android.os.Bundle params) { js("XuchengVoiceState", "listening", ""); }
+                @Override public void onBeginningOfSpeech() {}
+                @Override public void onRmsChanged(float rmsdB) {}
+                @Override public void onBufferReceived(byte[] buffer) {}
+                @Override public void onEndOfSpeech() { js("XuchengVoiceState", "processing", ""); }
+                @Override public void onError(int error) {
+                    String message = error == android.speech.SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ? "本机离线引擎不支持中文，请安装中文离线模型" : "离线语音识别失败，请重试或使用键盘语音输入";
+                    js("XuchengVoiceResult", "", message);
+                    releaseOnDeviceRecognizer();
+                }
+                @Override public void onResults(android.os.Bundle results) {
+                    java.util.ArrayList<String> values = results.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                    String transcript = values == null || values.isEmpty() ? "" : values.get(0);
+                    js("XuchengVoiceResult", transcript, transcript.isEmpty() ? "没有识别到语音，请重试" : "");
+                    releaseOnDeviceRecognizer();
+                }
+                @Override public void onPartialResults(android.os.Bundle partialResults) {}
+                @Override public void onEvent(int eventType, android.os.Bundle params) {}
+            });
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN");
+            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            onDeviceRecognizer.startListening(intent);
+        } catch (Exception e) {
+            js("XuchengVoiceResult", "", "本机离线语音引擎启动失败，请使用键盘语音输入");
+            releaseOnDeviceRecognizer();
+        }
+    }
+    private void releaseOnDeviceRecognizer() {
+        runOnUiThread(() -> { if (onDeviceRecognizer != null) { try { onDeviceRecognizer.destroy(); } catch (Exception ignored) {} onDeviceRecognizer = null; } });
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if(requestCode==4104){
+        if (requestCode == REQUEST_IMPORT_DOCUMENTS) {
+            if (resultCode == RESULT_OK && data != null) {
+                java.util.ArrayList<Uri> uris = new java.util.ArrayList<>();
+                if (data.getClipData() != null) {
+                    for (int i = 0; i < data.getClipData().getItemCount(); i++) {
+                        Uri u = data.getClipData().getItemAt(i).getUri(); if (u != null) uris.add(u);
+                    }
+                } else if (data.getData() != null) uris.add(data.getData());
+                new Thread(() -> importDocumentUris(uris), "xucheng-document-import").start();
+            }
+        } else if (requestCode == REQUEST_EXPORT_DOCUMENT_BUNDLE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri target = data.getData(); String manifest = pendingDocumentManifest;
+                new Thread(() -> writeDocumentBundle(target, manifest), "xucheng-document-export").start();
+            }
+            pendingDocumentManifest = "[]";
+        } else if (requestCode == REQUEST_IMPORT_DOCUMENT_BUNDLE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri source = data.getData();
+                new Thread(() -> restoreDocumentBundle(source), "xucheng-document-restore").start();
+            }
+        } else if (requestCode == REQUEST_ON_DEVICE_AUDIO_PERMISSION) {
+            if (resultCode == RESULT_OK) { /* handled below by permission result callback */ }
+        } else if(requestCode==4104){
             if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
                 try{
                     android.net.Uri uri=data.getData();
@@ -329,12 +659,21 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
 
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_ON_DEVICE_AUDIO_PERMISSION) {
+            if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) startOnDeviceSpeech();
+            else js("XuchengVoiceResult", "", "未授予录音权限，无法开始离线语音输入");
+        }
+    }
+
     @Override public void onBackPressed() {
         if (webView != null && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
     }
     @Override protected void onDestroy() {
         if (fileCallback != null) fileCallback.onReceiveValue(null);
+        if (onDeviceRecognizer != null) { try { onDeviceRecognizer.destroy(); } catch (Exception ignored) {} onDeviceRecognizer = null; }
         if (webView != null) { webView.removeJavascriptInterface("AndroidBridge"); webView.destroy(); }
         super.onDestroy();
     }
