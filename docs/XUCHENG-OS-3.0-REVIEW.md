@@ -34,3 +34,10 @@
 - 为保护用户旧版数据，3.0.0 改用独立 applicationId com.xucheng.os3，允许并存并通过加密备份迁移。
 - 为后续 3.0.x 测试构建增加 GitHub Actions debug keystore 缓存；不把私钥提交到仓库。
 - 最终 CI 通过 JavaScript 回归、Android 编译、APK 签名、版本、包名和 assets 校验；仍未完成真实荣耀设备安装验收。
+
+## 第五轮：首轮 3.0.0 交付构建
+- 采用独立 applicationId com.xucheng.os3，确保 2.0.1 可保留并行运行。
+- GitHub Actions 完整构建、APK 签名、包名/版本/资源逐项校验通过。
+- APK SHA-256 为 57940122f748883681172601c29afe34e7b8ca94b3f8cce10d5274af6bc74c39。
+- 签名证书 SHA-256 为 379e98ce7689896b402417df80e4f7135052b9900933549149608a225da79efc。
+- 首次 CI 构建已生成并保存 3.0 debug keystore cache；需下一次构建命中缓存并保持同一证书，才算验证后续 3.0.x 可连续覆盖安装。

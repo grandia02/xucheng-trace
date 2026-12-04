@@ -63,3 +63,10 @@
 - 多设备同步、家庭成员邀请和端到端协作尚未启用。
 - AI 网关支持本地/云端兼容接口；APK 未内置通用语言模型。
 - 需要在真实荣耀设备上进行长周期后台、文件恢复、指纹与语音识别验收。
+
+## 3.0.0 首轮交付构建记录
+- GitHub Actions run: 47269445862（完整构建、签名和资源校验通过）。
+- APK: com.xucheng.os3 / versionCode 300000 / versionName 3.0.0。
+- APK SHA-256: 57940122f748883681172601c29afe34e7b8ca94b3f8cce10d5274af6bc74c39。
+- Debug signer certificate SHA-256: 379e98ce7689896b402417df80e4f7135052b9900933549149608a225da79efc。
+- CI 已创建并缓存 xucheng-os3-debug-signing-v1，后续构建将验证签名连续性。
