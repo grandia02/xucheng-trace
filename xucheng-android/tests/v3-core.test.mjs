@@ -18,7 +18,7 @@ const migrated = core.normalizeVault({
   assets: [{ id: 'house', name: '家庭住房', kind: 'asset', ownerType: 'family', currentValue: 1200000, nextReviewDate: '2026-12-20' }],
   legacyRecords: [{ id: 'policy', title: '保险续保', dueDate: '2026-12-18' }]
 });
-assert.equal(migrated.version, 6);
+assert.equal(migrated.version, 7);
 assert.equal(migrated.items[0].triageStatus, 'pending');
 assert.equal(migrated.items[1].triageStatus, 'filed');
 assert.equal(migrated.items[2].triageStatus, 'pending');
