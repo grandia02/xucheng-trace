@@ -81,3 +81,16 @@ body.dark {
   .workspace-day { grid-template-columns: 1fr; gap: 0; }
   .workspace-heading .workspace-space { display: none; }
 }
+.workspace-status {
+  position: fixed;
+  z-index: 25;
+  inset: auto 16px calc(88px + env(safe-area-inset-bottom)) auto;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 10px 16px;
+  border: 1px solid var(--workspace-rule);
+  border-radius: 6px;
+  color: var(--workspace-ink);
+  background: var(--workspace-surface);
+  pointer-events: none;
+}
+.workspace-status:empty { opacity: 0; }

@@ -54,6 +54,14 @@ async function unlockWithPass(pass){
 }
 async function unlock(){const pass=$('#masterPassword').value;if(pass.length<10){$('#lockError').textContent='请使用至少 10 位的主密码。';return}await unlockWithPass(pass)}
 function lock(){for(const d of document.querySelectorAll('dialog[open]'))d.close();$('#content').innerHTML='';vault=null;cryptoKey=null;sessionPass='';$('#app').classList.add('hidden');$('#lockScreen').classList.remove('hidden');$('#masterPassword').value='';$('#lockError').textContent='';if($('#biometricUnlockBtn'))$('#biometricUnlockBtn').classList.toggle('hidden',!(window.AndroidBridge?.hasBiometricUnlock?.()||false))}
+let toastTimer;
+function toast(message) {
+  const status = document.querySelector('#appStatus');
+  if (!status) return;
+  clearTimeout(toastTimer);
+  status.textContent = String(message);
+  toastTimer = setTimeout(() => { status.textContent = ''; }, 3500);
+}
 function addItem({text,domain='general',domains:domainList=null,tags=[],type='note',date=today(),time='',dueAt=null,amount=null,metadata={},priority='normal'}){
  if(!text.trim())return null;
  const ds=[...new Set((domainList&&domainList.length?domainList:[domain]).filter(Boolean))];
