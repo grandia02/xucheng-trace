@@ -1,4 +1,4 @@
-name: XUCHENG OS 6.0.0 Android delivery
+name: XUCHENG OS 6.0.1 Android delivery
 on:
   push:
     branches: [redesign/xucheng-os-6.0]
@@ -83,25 +83,25 @@ jobs:
           test "${KEY_SHA,,}" = "${APK_SHA,,}"
           echo "Stable signing key matches APK certificate: $APK_SHA"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" > delivery/app-badging.txt
-          grep -q "versionName='6.0.0'" delivery/app-badging.txt
-          grep -q "versionCode='600000'" delivery/app-badging.txt
+          grep -q "versionName='6.0.1'" delivery/app-badging.txt
+          grep -q "versionCode='600001'" delivery/app-badging.txt
           grep -q "name='com.xucheng.os3'" delivery/app-badging.txt
-          for asset in app.js v2.js v2.css v3-core.js v3.js v3.css v31-core.js v31-ui.js v31.css v312.js v312.css v313.js v313.css workspace.js workspace.css llama-LICENSE.txt classifier.js index.html sw.js sherpa-zh/encoder.onnx sherpa-zh/decoder.onnx sherpa-zh/joiner.onnx sherpa-zh/tokens.txt; do
+          for asset in app.js v2.js v2.css v3-core.js v3.js v3.css v31-core.js v31-ui.js v31.css v312.js v312.css v313.js v313.css workspace.js workspace.css llama-LICENSE.txt classifier.js index.html manifest.webmanifest sw.js sherpa-zh/encoder.onnx sherpa-zh/decoder.onnx sherpa-zh/joiner.onnx sherpa-zh/tokens.txt; do
             unzip -p "$APK" "assets/$asset" > "/tmp/$(basename "$asset")"
             cmp "/tmp/$(basename "$asset")" "xucheng-android/app/src/main/assets/$asset"
           done
           unzip -p "$APK" lib/arm64-v8a/libxucheng_llm.so > /tmp/xucheng_llm.so
           test -s /tmp/xucheng_llm.so
           "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -Ws /tmp/xucheng_llm.so | grep "Java_com_xucheng_os_LocalModelEngine_nativeGenerate" > delivery/native-llm-symbol.txt
-          cp "$APK" delivery/XUCHENG-OS-6.0.0-debug.apk
-          zip -qr delivery/XUCHENG-OS-6.0.0-source.zip xucheng-android docs/XUCHENG-OS-6.0.md -x '*/build/*' '*/.gradle/*' '*/.cxx/*' '*/third_party/*'
-          (cd delivery && sha256sum XUCHENG-OS-6.0.0-debug.apk XUCHENG-OS-6.0.0-source.zip > SHA256SUMS.txt)
+          cp "$APK" delivery/XUCHENG-OS-6.0.1-debug.apk
+          zip -qr delivery/XUCHENG-OS-6.0.1-source.zip xucheng-android docs/XUCHENG-OS-6.0.md docs/XUCHENG-OS-6.0.1-DESIGN.md -x '*/build/*' '*/.gradle/*' '*/.cxx/*' '*/third_party/*'
+          (cd delivery && sha256sum XUCHENG-OS-6.0.1-debug.apk XUCHENG-OS-6.0.1-source.zip > SHA256SUMS.txt)
           cat delivery/SHA256SUMS.txt
           head -1 delivery/app-badging.txt
-          ls -lh delivery/XUCHENG-OS-6.0.0-debug.apk
+          ls -lh delivery/XUCHENG-OS-6.0.1-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: XUCHENG-OS-6.0.0-Android-delivery
+          name: XUCHENG-OS-6.0.1-Android-delivery
           path: delivery/
           if-no-files-found: error
           retention-days: 30

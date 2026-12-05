@@ -113,3 +113,30 @@ body.dark {
   .workspace-focus { padding-right: 0; border-right: 0; border-bottom: 1px solid var(--workspace-rule); }
   .workspace-heading { padding-top: 20px; }
 }
+
+.day-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 12px 30px; }
+.day-section { min-width: 0; padding: 14px 0 8px; }
+.day-ledger { grid-column: 1 / -1; border-top: 1px solid var(--workspace-rule); }
+.day-task { display: grid; grid-template-columns: 44px minmax(0, 1fr); padding: 8px 0; border-bottom: 1px solid var(--workspace-rule); }
+.day-task-main .workspace-link { min-height: 36px; padding: 3px 4px; font-size: 15px; }
+.day-task-main > small, .day-counts, .day-ledger-row > span, .day-ledger-row > small { color: var(--workspace-muted); }
+.day-task-main > small.workspace-overdue { color: var(--workspace-overdue); }
+.day-task-main > small { padding-left: 4px; }
+.day-actions, .day-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.day-actions button, .day-filters button { min-height: 44px; padding: 4px 10px; background: transparent; color: var(--workspace-focus); }
+.day-filters button[aria-pressed=true], .day-actions button[aria-pressed=true] { background: var(--workspace-surface); box-shadow: inset 0 -2px var(--workspace-focus); }
+.day-metrics { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--workspace-rule); border-radius: 12px; background: var(--workspace-surface); }
+.day-metric { padding: 12px; min-width: 0; }
+.day-metric + .day-metric { border-left: 1px solid var(--workspace-rule); }
+.day-metric > span, .day-metric small { color: var(--workspace-muted); }
+.day-metric button { display: block; min-height: 44px; text-align: left; padding: 5px 0 0; background: transparent; color: var(--workspace-ink); }
+.day-metric strong { display: block; font-size: 18px; line-height: 1.4; }
+.day-waiting { padding: 12px 0; }
+.day-waiting summary { cursor: pointer; min-height: 35px; }
+.day-counts { margin: 0 0 8px; }
+.day-ledger-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 8px; align-items: center; border-bottom: 1px solid var(--workspace-rule); }
+.day-ledger-row .workspace-link { padding: 4px 0; }
+@media (max-width: 700px) {
+  .day-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .day-review { padding-bottom: 18px; }
+}
