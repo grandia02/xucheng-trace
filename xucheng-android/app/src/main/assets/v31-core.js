@@ -116,7 +116,7 @@ function upsertAsset(v,item,id,scopeId){
 }
 function integrityAudit(v){
  const specs=[['items','生活记录'],['legacyRecords','交接资料'],['assets','资产'],['projects','项目'],['projectGroups','项目组'],['projectNodes','项目目录'],['documents','文档'],['deletedDocuments','回收站文件'],['typedObjects','专业对象'],['relationships','关联关系'],['modulePackages','扩展模块']],issues=[],counts={};
- for(const [key,label] of specs){const rows=v?.[key];counts[key]=Array.isArray(rows)?rows.length:0;if(!Array.isArray(rows)){issues.push(label+'数据结构不是数组');continue}const seen=new Set();for(const row of rows){const rowId=key==='modulePackages'?row?.manifest?.id:row?.id;if(!row||typeof row!=='object'||!rowId){issues.push(label+'存在缺少标识的数据');continue}if(seen.has(rowId))issues.push(label+'存在重复标识：'+rowId);seen.add(rowId)}}
+ for(const [key,label] of specs){const rows=v?.[key];counts[key]=Array.isArray(rows)?rows.length:0;if(rows==null)continue;if(!Array.isArray(rows)){issues.push(label+'数据结构不是数组');continue}const seen=new Set();for(const row of rows){const rowId=key==='modulePackages'?row?.manifest?.id:row?.id;if(!row||typeof row!=='object'||!rowId){issues.push(label+'存在缺少标识的数据');continue}if(seen.has(rowId))issues.push(label+'存在重复标识：'+rowId);seen.add(rowId)}}
  const spaceIds=new Set(arr(v?.spaces).map(x=>x.id));for(const key of ['items','legacyRecords','assets','projects','documents','typedObjects'])for(const row of arr(v?.[key]))if(row?.spaceId&&!spaceIds.has(row.spaceId))issues.push(key+'存在未知空间：'+row.spaceId);
  return {ok:issues.length===0,issues:[...new Set(issues)],counts};
 }

@@ -10,7 +10,7 @@ assert.equal(vault.assets.length,12);assert.equal(vault.assets.filter(x=>x.id===
 assert.throws(()=>C.upsertAsset(vault,{id:'asset-3',spaceId:'personal'},null,'personal'),/冲突/);
 assert.throws(()=>C.upsertAsset(vault,{id:'missing',spaceId:'personal'},'missing','personal'),/不存在/);
 assert.throws(()=>C.upsertAsset(vault,{id:'asset-3',spaceId:'personal'},'asset-3','family'),/空间/);
-assert.equal(vault.assets.length,12);assert.equal(C.integrityAudit(vault).ok,true);
+assert.equal(vault.assets.length,12);assert.equal(C.integrityAudit(vault).ok,true);assert.equal(C.integrityAudit({spaces:vault.spaces,assets:vault.assets}).ok,true,'optional collections may be absent in older schema versions');
 const broken={...vault,assets:[...vault.assets,{...vault.assets[0]}]};assert.ok(C.integrityAudit(broken).issues.some(x=>x.includes('重复标识')));
 const v2=fs.readFileSync(path.join(root,'v2.js'),'utf8');assert.match(v2,/async function mutatePassword/);assert.match(v2,/password-copy-user/);assert.match(v2,/\$\('#x2Secret'\)\.value=''/);assert.match(v2,/留空表示保留原密码/);
 const v3=fs.readFileSync(path.join(root,'v3.js'),'utf8');assert.match(v3,/saveAssetQueue/);assert.match(v3,/XuchengV31Core\.upsertAsset/);
