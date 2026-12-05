@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#183f34"><meta name="description" content="序程 XUCHENG：让生活简单有序，有条不紊，从容不迫。">
   <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="v2.css"><link rel="stylesheet" href="v3.css"><link rel="stylesheet" href="v31.css"><link rel="stylesheet" href="v312.css"><link rel="stylesheet" href="v313.css"><title>序程 XUCHENG OS 3.1.3</title>
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="v2.css"><link rel="stylesheet" href="v3.css"><link rel="stylesheet" href="v31.css"><link rel="stylesheet" href="v312.css"><link rel="stylesheet" href="v313.css"><link rel="stylesheet" href="v50.css"><title>序程 XUCHENG OS 5.0</title>
 </head>
 <body>
   <div id="lockScreen" class="lock-screen">
@@ -21,33 +21,35 @@
   </div>
   <div id="app" class="app-shell hidden">
     <aside class="sidebar" id="sidebar">
-      <div class="side-brand"><div class="brand-mark small">序</div><div><b>序程</b><small>XUCHENG OS</small></div></div>
-      <div class="space-switch"><span class="dot"></span><span>我的生活空间</span><span class="chevron">⌄</span></div>
+      <div class="side-brand"><div class="brand-mark small">序</div><div><b>序程</b><small>PERSONAL LIFE OS</small></div></div>
+      <button class="space-switch" id="spaceSwitchSidebar" data-action="cycle-space" type="button"><span class="dot"></span><span class="x50-space-label">个人空间</span><span class="chevron">⌄</span></button>
       <nav id="mainNav" class="main-nav" aria-label="主导航">
-        <button class="nav-item active" data-view="home"><span>⌂</span>生活驾驶舱</button>
-        <div class="nav-caption">生活领域</div>
-        <button class="nav-item" data-view="body"><span>✳</span>BodyFix <small>身体</small></button>
-        <button class="nav-item" data-view="money"><span>◈</span>MoneyFlow <small>财务</small></button>
-        <button class="nav-item" data-view="legacy"><span>⌑</span>Legacy <small>人生交接</small></button>
-        <button class="nav-item" data-view="homeflow"><span>⌂</span>HomeFlow <small>家庭</small></button>
-        <button class="nav-item" data-view="skill"><span>✦</span>SkillGarden <small>技能</small></button>
-        <button class="nav-item" data-view="mind"><span>⌘</span>MindForge <small>认知</small></button>
-        <button class="nav-item" data-view="relation"><span>♡</span>Relation <small>关系</small></button>
-        <div class="nav-caption">个人系统</div>
-        <button class="nav-item" data-view="records"><span>▤</span>全部记录</button>
-        <button class="nav-item" data-view="projects"><span>▦</span>项目管理</button>
-        <button class="nav-item" data-view="calendar"><span>▦</span>生活日历</button>
-        <button class="nav-item" data-view="assets"><span>◇</span>个人与家庭资产</button>
-        <button class="nav-item" data-view="passwords"><span>▣</span>密码管理器</button>
-        <button class="nav-item" data-view="documents"><span>▧</span>文档资源</button>
-        <button class="nav-item" data-view="timeline"><span>◷</span>人生时间轴</button>
-        <button class="nav-item" data-view="inbox"><span>♧</span>通知与待办 <i id="navBadge" class="nav-badge hidden">0</i></button>
-        <button class="nav-item" data-view="analytics"><span>▥</span>统计分析</button><button class="nav-item" data-view="settings"><span>⚙</span>设置与数据</button>
+        <div class="nav-caption">此刻 · THE PRESENT</div>
+        <button class="nav-item active" data-view="home"><span class="nav-glyph"></span>今日</button>
+        <button class="nav-item" data-view="inbox"><span class="nav-glyph"></span>收件箱 <i id="navBadge" class="nav-badge hidden">0</i></button>
+        <button class="nav-item" data-view="calendar"><span class="nav-glyph"></span>生活日历</button>
+        <div class="nav-caption">生活领域 · LIFE DOMAINS</div>
+        <button class="nav-item" data-view="body"><span class="nav-glyph"></span>身体与健康 <small>BodyFix</small></button>
+        <button class="nav-item" data-view="money"><span class="nav-glyph"></span>经济与财务 <small>MoneyFlow</small></button>
+        <button class="nav-item" data-view="legacy"><span class="nav-glyph"></span>人生连续性 <small>Legacy</small></button>
+        <button class="nav-item" data-view="homeflow"><span class="nav-glyph"></span>家庭与居所 <small>HomeFlow</small></button>
+        <button class="nav-item" data-view="skill"><span class="nav-glyph"></span>技能成长 <small>SkillGarden</small></button>
+        <button class="nav-item" data-view="mind"><span class="nav-glyph"></span>认知与知识 <small>MindForge</small></button>
+        <button class="nav-item" data-view="relation"><span class="nav-glyph"></span>社会关系 <small>Relation</small></button>
+        <div class="nav-caption">组织与资源 · SYSTEM</div>
+        <button class="nav-item" data-view="projects"><span class="nav-glyph"></span>项目与目标</button>
+        <button class="nav-item" data-view="assets"><span class="nav-glyph"></span>资产与负债</button>
+        <button class="nav-item" data-view="records"><span class="nav-glyph"></span>全部记录</button>
+        <button class="nav-item" data-view="documents"><span class="nav-glyph"></span>档案与资料</button>
+        <button class="nav-item" data-view="passwords"><span class="nav-glyph"></span>密码保险库</button>
+        <button class="nav-item" data-view="timeline"><span class="nav-glyph"></span>人生时间轴</button>
+        <button class="nav-item" data-view="analytics"><span class="nav-glyph"></span>统计与复盘</button>
+        <button class="nav-item" data-view="settings"><span class="nav-glyph"></span>系统设置</button>
       </nav>
-      <div class="sidebar-bottom"><div class="privacy-chip"><span>●</span> 本地加密空间</div><button id="lockBtn" class="quiet-btn">锁定序程 ↗</button></div>
+      <div class="sidebar-bottom"><div class="privacy-chip"><span>●</span> 本机加密 · 由你掌控</div><button id="lockBtn" class="quiet-btn" type="button">锁定序程 ↗</button></div>
     </aside>
     <main class="main-area">
-      <header class="topbar"><button id="mobileMenu" class="icon-btn mobile-only" aria-label="打开导航">☰</button><div class="crumb">我的生活 <span>/</span> <b id="crumbTitle">生活驾驶舱</b></div><div class="top-actions"><button id="quickTop" class="quick-top">＋ <span>快速记录</span></button><button id="globalSearchBtn" class="icon-btn" type="button" aria-label="全局搜索" title="全局搜索（Ctrl+K）">⌕</button><button id="themeBtn" class="icon-btn" title="切换主题">◐</button><div class="avatar">Z</div></div></header>
+      <header class="topbar"><button id="mobileMenu" class="icon-btn mobile-only" aria-label="打开导航"><span data-icon="menu"></span></button><div class="crumb">序程 <span>/</span> <b id="crumbTitle">今日</b></div><div class="top-actions"><button id="spaceSwitchTop" class="x50-space-pill" data-action="cycle-space" type="button" title="切换生活空间"><span>个人空间</span></button><button id="quickTop" class="quick-top"><span data-icon="plus"></span><span>快速记录</span></button><button id="globalSearchBtn" class="icon-btn" type="button" aria-label="全局搜索" title="全局搜索（Ctrl+K）"></button><button id="themeBtn" class="icon-btn" title="切换主题"></button></div></header>
       <section id="content" class="content"></section>
     </main>
   </div>
@@ -87,12 +89,12 @@
   </form></dialog>
   <dialog id="taskCompleteDialog" class="modal"><form id="taskCompleteForm"><div class="modal-head"><div><p class="eyebrow">TASK COMPLETION</p><h2>确认办结</h2><p id="completeTaskTitle"></p></div><button type="button" id="cancelComplete" class="icon-btn">×</button></div><label>办结回复<textarea id="completionReply" required rows="4" placeholder="完成结果、后续事项"></textarea></label><div class="modal-actions"><button type="submit" class="primary">确认完成</button></div></form></dialog><dialog id="detailDialog" class="modal"><div id="detailBody"></div></dialog>
   <nav class="mobile-dock" id="mobileDock" aria-label="底部快捷导航">
-    <button data-dock-view="home" class="dock-item active"><span>⌂</span><small>首页</small></button>
-    <button data-dock-view="inbox" class="dock-item"><span>☷</span><small>收件箱</small></button>
-    <button id="dockCapture" class="dock-capture" aria-label="点击添加记录，长按语音输入"><span>＋</span><small>记录</small></button>
-    <button data-dock-view="calendar" class="dock-item"><span>▦</span><small>日历</small></button>
-    <button id="dockDomains" class="dock-item" type="button" aria-label="打开生活领域"><span>◫</span><small>领域</small></button>
+    <button data-dock-view="home" class="dock-item active"><span></span><small>今日</small></button>
+    <button data-dock-view="inbox" class="dock-item"><span></span><small>收件箱</small></button>
+    <button id="dockCapture" class="dock-capture" aria-label="点击捕捉记录，长按语音输入"><span>＋</span><small>记录</small></button>
+    <button data-dock-view="calendar" class="dock-item"><span></span><small>日历</small></button>
+    <button id="dockDomains" class="dock-item" type="button" aria-label="打开生活领域与系统"><span></span><small>领域</small></button>
   </nav>
   <input id="fileInput" type="file" accept=".json,.enc,.xuc,.xch,application/json" hidden>
-  <script src="app.js"></script><script src="classifier.js"></script><script src="v2.js"></script><script src="v3-core.js"></script><script src="v3.js"></script><script src="v31-core.js"></script><script src="v31-ui.js"></script><script src="v312.js"></script><script src="v313.js"></script>
+  <script src="app.js"></script><script src="classifier.js"></script><script src="v2.js"></script><script src="v3-core.js"></script><script src="v3.js"></script><script src="v31-core.js"></script><script src="v31-ui.js"></script><script src="v312.js"></script><script src="v313.js"></script><script src="v50.js"></script>
 </body></html>
