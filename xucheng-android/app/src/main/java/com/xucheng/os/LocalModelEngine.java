@@ -44,7 +44,6 @@ final class LocalModelEngine {
     boolean ready(){return fileProblem().startsWith("模型文件可读取");}
     String diagnostics(){return fileProblem();}
     boolean busy(){return busy.get();}
-    private File file(){return new File(modelDir,MODEL);}
     private void verifyFile()throws Exception{
         File f=file();long n=f.length(),modified=f.lastModified();if(verifiedLength==n&&verifiedModified==modified)return;
         MessageDigest digest=MessageDigest.getInstance("SHA-256");
