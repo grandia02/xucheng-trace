@@ -94,3 +94,22 @@ body.dark {
   pointer-events: none;
 }
 .workspace-status:empty { opacity: 0; }
+
+.workspace-page button { border: 0; border-radius: 6px; }
+.workspace-section-heading button { padding: 0 10px; }
+.workspace-section-heading button:hover, #spaceSwitchTop:hover { background: var(--workspace-surface); }
+#spaceSwitchTop {
+  padding: 0 10px;
+  border: 1px solid var(--workspace-rule);
+  border-radius: 7px;
+  background: transparent;
+  white-space: nowrap;
+}
+#spaceSwitchTop::after { content: "⌄"; margin-left: 6px; }
+.workspace-heading .workspace-space, #spaceSwitchSidebar { display: none; }
+.workspace-focus { padding-right: 20px; border-right: 1px solid var(--workspace-rule); }
+.mobile-dock .dock-item small { font-size: 13px; }
+@media (max-width: 700px) {
+  .workspace-focus { padding-right: 0; border-right: 0; border-bottom: 1px solid var(--workspace-rule); }
+  .workspace-heading { padding-top: 20px; }
+}
