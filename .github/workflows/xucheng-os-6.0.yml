@@ -1,0 +1,107 @@
+name: XUCHENG OS 6.0.0 Android delivery
+on:
+  push:
+    branches: [redesign/xucheng-os-6.0]
+    paths:
+      - "xucheng-android/**"
+      - ".github/workflows/xucheng-os-6.0.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: xucheng-os-6-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Reuse hosted Android SDK
+        run: |
+          SDK_ROOT="$ANDROID_HOME"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          if [ ! -f "$SDK_ROOT/platforms/android-35/android.jar" ] || [ ! -x "$SDK_ROOT/build-tools/36.0.0/apksigner" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" "platforms;android-35" "build-tools;36.0.0" "platform-tools"
+          fi
+      - name: Prepare pinned native language model runtime
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ ! -d "$ANDROID_HOME/ndk/27.2.12479018" ] || [ ! -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" "ndk;27.2.12479018" "cmake;3.22.1"
+          fi
+          export XUCHENG_LLAMA_SRC="$RUNNER_TEMP/xucheng-llama"
+          bash xucheng-android/scripts/prepare-local-ai.sh
+          echo "XUCHENG_LLAMA_SRC=$XUCHENG_LLAMA_SRC" >> "$GITHUB_ENV"
+          cp "$XUCHENG_LLAMA_SRC/LICENSE" xucheng-android/app/src/main/assets/llama-LICENSE.txt
+      - name: Restore stable 3.0 debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: xucheng-os3-debug-signing-jks-v1
+      - name: Ensure stable 3.0 debug signing key
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v -storetype JKS -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          keytool -list -v -storetype JKS -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep -E "SHA256:"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Run regression suites
+        run: bash xucheng-android/test.sh
+      - name: Build Android APK
+        working-directory: xucheng-android
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Verify APK and bundled workspace assets
+        run: |
+          set -euo pipefail
+          APK=xucheng-android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          mkdir -p delivery
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee delivery/signature.txt
+          KEY_SHA="$(keytool -list -v -storetype JKS -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk '/SHA256:/{print $2; exit}' | tr -d ':')"
+          APK_SHA="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' delivery/signature.txt | tr -d '[:space:]')"
+          test -n "$KEY_SHA" && test -n "$APK_SHA"
+          test "${KEY_SHA,,}" = "${APK_SHA,,}"
+          echo "Stable signing key matches APK certificate: $APK_SHA"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" > delivery/app-badging.txt
+          grep -q "versionName='6.0.0'" delivery/app-badging.txt
+          grep -q "versionCode='600000'" delivery/app-badging.txt
+          grep -q "name='com.xucheng.os3'" delivery/app-badging.txt
+          for asset in app.js v2.js v2.css v3-core.js v3.js v3.css v31-core.js v31-ui.js v31.css v312.js v312.css v313.js v313.css workspace.js workspace.css llama-LICENSE.txt classifier.js index.html sw.js sherpa-zh/encoder.onnx sherpa-zh/decoder.onnx sherpa-zh/joiner.onnx sherpa-zh/tokens.txt; do
+            unzip -p "$APK" "assets/$asset" > "/tmp/$(basename "$asset")"
+            cmp "/tmp/$(basename "$asset")" "xucheng-android/app/src/main/assets/$asset"
+          done
+          unzip -p "$APK" lib/arm64-v8a/libxucheng_llm.so > /tmp/xucheng_llm.so
+          test -s /tmp/xucheng_llm.so
+          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -Ws /tmp/xucheng_llm.so | grep "Java_com_xucheng_os_LocalModelEngine_nativeGenerate" > delivery/native-llm-symbol.txt
+          cp "$APK" delivery/XUCHENG-OS-6.0.0-debug.apk
+          zip -qr delivery/XUCHENG-OS-6.0.0-source.zip xucheng-android docs/XUCHENG-OS-6.0.md -x '*/build/*' '*/.gradle/*' '*/.cxx/*' '*/third_party/*'
+          (cd delivery && sha256sum XUCHENG-OS-6.0.0-debug.apk XUCHENG-OS-6.0.0-source.zip > SHA256SUMS.txt)
+          cat delivery/SHA256SUMS.txt
+          head -1 delivery/app-badging.txt
+          ls -lh delivery/XUCHENG-OS-6.0.0-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XUCHENG-OS-6.0.0-Android-delivery
+          path: delivery/
+          if-no-files-found: error
+          retention-days: 30

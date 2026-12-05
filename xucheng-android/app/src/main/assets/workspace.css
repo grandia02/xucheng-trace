@@ -1,0 +1,83 @@
+:root {
+  --workspace-paper: #f5f3ea;
+  --workspace-surface: #fffdf6;
+  --workspace-ink: #203d32;
+  --workspace-muted: #52635a;
+  --workspace-rule: #d3dacd;
+  --workspace-focus: #19493a;
+  --workspace-overdue: #983d28;
+}
+body.dark {
+  --workspace-paper: #17231e;
+  --workspace-surface: #202f27;
+  --workspace-ink: #edf2e8;
+  --workspace-muted: #bac9bd;
+  --workspace-rule: #42584b;
+  --workspace-focus: #a4d5b9;
+  --workspace-overdue: #f8ad94;
+}
+.main-area { background: var(--workspace-paper); }
+.workspace-page { margin: 0 auto; max-width: 1080px; color: var(--workspace-ink); }
+.workspace-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  padding: clamp(24px, 6vw, 66px) 0 24px;
+  border-bottom: 1px solid var(--workspace-rule);
+}
+.workspace-heading h1 {
+  margin: 0;
+  font: 500 clamp(42px, 7vw, 74px)/1.1 "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+  letter-spacing: .08em;
+}
+.workspace-heading p { margin: 0 0 12px; color: var(--workspace-muted); }
+.workspace-space, .workspace-section-heading button {
+  min-height: 44px;
+  color: var(--workspace-focus);
+  background: transparent;
+  white-space: nowrap;
+}
+.workspace-day { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 28px; }
+.workspace-focus, .workspace-schedule, .workspace-list { padding: 18px 0; min-width: 0; }
+.workspace-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.workspace-page h2 { font-size: 19px; margin: 0; line-height: 44px; }
+.workspace-task, .workspace-event {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  border-bottom: 1px solid var(--workspace-rule);
+  gap: 6px;
+}
+.workspace-event { grid-template-columns: auto minmax(0, 1fr); }
+.workspace-task small, .workspace-event time, .workspace-empty, .workspace-link small { color: var(--workspace-muted); }
+.workspace-task .workspace-overdue { color: var(--workspace-overdue); }
+.workspace-link {
+  min-height: 48px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  background: transparent;
+  color: var(--workspace-ink);
+  overflow-wrap: anywhere;
+}
+.workspace-list .workspace-link { padding: 12px 4px; border-bottom: 1px solid var(--workspace-rule); }
+.workspace-link small { display: block; margin-top: 4px; line-height: 1.4; }
+.workspace-link:hover { background: var(--workspace-surface); }
+.workspace-check { position: relative; width: 44px; height: 44px; background: transparent; }
+.workspace-check::after {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border: 1px solid var(--workspace-focus);
+  border-radius: 50%;
+}
+.workspace-page button:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: -2px; }
+#spaceSwitchTop { min-height: 44px; color: var(--workspace-focus); }
+@media (max-width: 700px) {
+  .workspace-day { grid-template-columns: 1fr; gap: 0; }
+  .workspace-heading .workspace-space { display: none; }
+}
