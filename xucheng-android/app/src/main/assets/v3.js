@@ -176,6 +176,18 @@ function saveAssetQueue(state,item,id,scopeId){
  });
  assetSaveTail=job;return job;
 }
+function removeAssetQueue(state,id,scopeId){
+ const job=assetSaveTail.catch(()=>{}).then(async()=>{
+  if(vault!==state)throw Error('保险库已切换，请重新打开资产清单');
+  const previous=Array.isArray(state.assets)?state.assets.slice():[],matches=previous.filter(x=>x.id===id);
+  if(matches.length!==1)throw Error(matches.length?'资产标识重复，已阻止删除':'资产不存在或已移除');
+  const old=matches[0];if(scopeId&&(old.spaceId||'personal')!==scopeId)throw Error('资产所属空间已变化，请刷新后重试');
+  window.XuchengV31Core.upsertAsset(state,{...old,deletedAt:new Date().toISOString(),updatedAt:new Date().toISOString()},id,scopeId);
+  try{await window.persist();if(state.assets.length!==previous.length||!state.assets.find(x=>x.id===id)?.deletedAt)throw Error('资产移除完整性校验失败');return true}
+  catch(err){state.assets=previous;throw err}
+ });
+ assetSaveTail=job;return job;
+}
   function activeAssets(){const selected=window.XuchengV31?.assetScope?.()||spaceId();return (vault.assets||[]).filter(x=>(x.spaceId||'personal')===selected&&!x.deletedAt);}
   function openAssetDialog(id){
     let d=document.getElementById('x3AssetDialog');
@@ -201,7 +213,7 @@ function saveAssetQueue(state,item,id,scopeId){
     if(e.target.closest('[data-cal-add]')){window.openQuick('general','event');$('#quickDate').value=calendarSelected;captureManualFields.add('quickDate');captureManualType=true;return;}
     const assetAdd=e.target.closest('[data-asset-add]');if(assetAdd){openAssetDialog();return;}
     const assetEdit=e.target.closest('[data-asset-edit]');if(assetEdit){openAssetDialog(assetEdit.dataset.assetEdit);return;}
-    const assetDelete=e.target.closest('[data-asset-delete]');if(assetDelete){const item=activeAssets().find(x=>x.id===assetDelete.dataset.assetDelete);if(item&&confirm('将“'+item.name+'”从资产清单中移除？历史估值不会用于资产统计。')){const previous=item.deletedAt;item.deletedAt=new Date().toISOString();try{await window.persist();$('#x3AssetDialog')?.close();window.render();window.toast('已移除资产记录');}catch(err){item.deletedAt=previous;window.toast('保存失败，资产未移除');}}return;}
+    const assetDelete=e.target.closest('[data-asset-delete]');if(assetDelete){const item=activeAssets().find(x=>x.id===assetDelete.dataset.assetDelete);if(item&&confirm('将“'+item.name+'”从资产清单中移除？历史估值不会用于资产统计。')){const state=vault,scope=window.XuchengV31?.assetScope?.()||spaceId();try{await removeAssetQueue(state,item.id,scope);if(vault===state){$('#x3AssetDialog')?.close();window.render();window.toast('已移除资产记录');}}catch(err){window.toast(err.message||'保存失败，资产未移除');}}return;}
     const ev=e.target.closest('[data-cal-kind]');if(ev){const kind=ev.dataset.calKind,id=ev.dataset.id;if(kind==='record'){window.setView('records');setTimeout(()=>openX2Action('record-open',id),0);}else if(kind==='legacy'){window.setView('legacy');setTimeout(()=>openX2Action('legacy-open',id),0);}else if(kind==='asset'){window.setView('assets');setTimeout(()=>openAssetDialog(id),0);}return;}
   },true);
   document.addEventListener('submit',async function(e){

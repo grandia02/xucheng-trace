@@ -13,7 +13,7 @@ assert.throws(()=>C.upsertAsset(vault,{id:'asset-3',spaceId:'personal'},'asset-3
 assert.equal(vault.assets.length,12);assert.equal(C.integrityAudit(vault).ok,true);assert.equal(C.integrityAudit({spaces:vault.spaces,assets:vault.assets}).ok,true,'optional collections may be absent in older schema versions');
 const broken={...vault,assets:[...vault.assets,{...vault.assets[0]}]};assert.ok(C.integrityAudit(broken).issues.some(x=>x.includes('重复标识')));
 const v2=fs.readFileSync(path.join(root,'v2.js'),'utf8');assert.match(v2,/async function mutatePassword/);assert.match(v2,/password-copy-user/);assert.match(v2,/\$\('#x2Secret'\)\.value=''/);assert.match(v2,/留空表示保留原密码/);
-const v3=fs.readFileSync(path.join(root,'v3.js'),'utf8');assert.match(v3,/saveAssetQueue/);assert.match(v3,/XuchengV31Core\.upsertAsset/);
+const v3=fs.readFileSync(path.join(root,'v3.js'),'utf8');assert.match(v3,/saveAssetQueue/);assert.match(v3,/removeAssetQueue/);assert.match(v3,/XuchengV31Core\.upsertAsset/);
 const app=fs.readFileSync(path.join(root,'app.js'),'utf8');assert.match(app,/Capture the latest state inside the serialized write queue/);
 const ui=fs.readFileSync(path.join(root,'v31-ui.js'),'utf8');assert.match(ui,/localModelDiagnostics/);assert.match(ui,/model-test/);assert.match(ui,/integrity-audit/);
 console.log('3.1.3 asset integrity, password transactions and local-AI diagnostics: PASS');
