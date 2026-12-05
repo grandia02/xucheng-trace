@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#183f34"><meta name="description" content="序程 XUCHENG：让生活简单有序，有条不紊，从容不迫。">
   <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="v2.css"><link rel="stylesheet" href="v3.css"><link rel="stylesheet" href="v31.css"><link rel="stylesheet" href="v312.css"><link rel="stylesheet" href="v313.css"><link rel="stylesheet" href="workspace.css"><title>序程 XUCHENG OS 6.0.1</title>
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="v2.css"><link rel="stylesheet" href="v3.css"><link rel="stylesheet" href="v31.css"><link rel="stylesheet" href="v312.css"><link rel="stylesheet" href="v313.css"><link rel="stylesheet" href="workspace.css"><title>序程 XUCHENG OS 6.0.2</title>
 </head>
 <body>
   <div id="lockScreen" class="lock-screen">
@@ -38,10 +38,13 @@
       <section id="content" class="content"></section>
     </main>
   </div>
+  <dialog id="todayTaskDialog" class="modal"><form method="dialog"><div class="modal-head"><h2>待办详情</h2><button aria-label="关闭" class="icon-btn">×</button></div></form><div class="day-actions"></div></dialog>
   <dialog id="quickDialog" class="modal capture-modal"><form method="dialog" id="quickForm">
-    <div class="capture-topline"><h2>随手记</h2><button class="icon-btn close-dialog" value="cancel" formnovalidate aria-label="关闭">×</button></div>
+    <div class="capture-topline"><h2>快记</h2><button class="icon-btn close-dialog" value="cancel" formnovalidate aria-label="关闭">×</button></div>
     <label class="sr-only" for="quickText">记录内容</label>
     <textarea id="quickText" rows="4" maxlength="5000" placeholder="今天做了什么？有什么需要记住？"></textarea>
+    <button id="captureVoice" type="button" class="text-link">语音输入</button>
+    <details class="capture-options"><summary>标签与关联</summary>
     <div class="capture-ai-row"><span class="ai-spark">✦</span><span id="extractState">等待识别</span><button type="button" class="text-link" id="aiOrganizeBtn">AI 深度整理</button></div>
     <details id="captureDomainDetails" class="capture-details x312-domain-details"><summary><span>归属与标签</span><b id="x312DomainSummary">生活</b></summary><div class="capture-tags" id="captureTags"></div></details>
     <div class="capture-type-row" id="captureType">
@@ -58,6 +61,8 @@
         <label class="full-field">标签（逗号分隔，可自行修改）<input id="quickTags" maxlength="400" placeholder="例如：保险，家庭，续费"></label>
       </div>
     </details>
+    </details>
+    <p id="quickSaveStatus" role="status" aria-live="polite"></p>
     <input id="quickDomain" type="hidden" value="general"><input id="quickType" type="hidden" value="note">
     <div class="capture-footer"><div class="modal-actions"><button class="secondary" value="cancel" formnovalidate>取消</button><button id="saveQuick" class="primary" value="default">保存记录</button></div></div>
   </form></dialog>

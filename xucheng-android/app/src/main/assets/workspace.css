@@ -140,3 +140,16 @@ body.dark {
   .day-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .day-review { padding-bottom: 18px; }
 }
+
+.day-task { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 3px 0; }
+.day-task.day-featured { padding: 7px 12px; border: 0; border-radius: 10px; background: #e6ede2; }
+body.dark .day-task.day-featured { background: #203930; }
+.day-task-open { min-width: 0; min-height: 48px; display: flex; flex-direction: column; justify-content: center; gap: 3px; text-align: left; padding: 5px 0; background: transparent; color: var(--workspace-ink); overflow-wrap: anywhere; }
+.day-task-open small { color: var(--workspace-muted); }
+.day-next { min-height: 48px; padding: 0 12px; color: var(--workspace-focus); background: transparent; }
+#todayTaskDialog .day-actions button { min-height: 48px; border: 1px solid var(--workspace-rule); border-radius: 8px; }
+#todayTaskDialog h2 { overflow-wrap: anywhere; }
+#captureVoice { min-height: 48px; }
+.capture-options > summary { cursor: pointer; min-height: 42px; display: flex; align-items: center; }
+#quickSaveStatus { color: var(--workspace-muted); margin: 0; }
+#quickSaveStatus:empty { display: none; }

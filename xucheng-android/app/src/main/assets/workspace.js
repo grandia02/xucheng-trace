@@ -93,20 +93,31 @@
     return Number.isFinite(instant.getTime()) ? root.XuchengV31Core.day(instant) : '';
   }
 
-  function taskRow(item, date) {
+  function taskRow(item, date, featured = false) {
+    const id = escape(item.id);
+    const due = dateOf(item);
+    const detail = item.metadata?.todayWaiting ? '等待回复或条件'
+      : due && due < date ? '逾期 ' + due.slice(5) : dateTime(item) || (due === date ? '今日' : due || '未排期');
+    return `<article class="day-task ${featured ? 'day-featured' : ''}">
+      <button class="day-task-open" data-today-task="${id}">
+        <span>${escape(item.text || '待办')}</span><small>${escape(detail)}</small>
+      </button>
+      ${featured ? `<button class="day-next" data-action="complete" data-id="${id}">办结</button>` : ''}
+    </article>`;
+  }
+
+  function showTask(item) {
     const id = escape(item.id);
     const meta = item.metadata || {};
-    const due = dateOf(item);
-    const detail = due && due < date ? '逾期 ' + due.slice(5) : dateTime(item) || (due === date ? '今日' : due || '未排期');
-    return `<article class="day-task">
-      <button class="workspace-check" data-action="complete" data-id="${id}" aria-label="办结 ${escape(item.text || '待办')}"></button>
-      <div class="day-task-main">${recordLink(item)}<small class="${due && due < date ? 'workspace-overdue' : ''}">${escape(detail)}</small>
-        <div class="day-actions">
-          <button data-today-state="pin" data-id="${id}" aria-pressed="${Boolean(meta.todayPinned)}">${meta.todayPinned ? '取消置顶' : '置顶'}</button>
-          <button data-x2-action="record-edit" data-id="${id}">改期</button>
-          <button data-today-state="wait" data-id="${id}" aria-pressed="${Boolean(meta.todayWaiting)}">${meta.todayWaiting ? '继续办理' : '标为等待'}</button>
-        </div>
-      </div></article>`;
+    const dialog = document.querySelector('#todayTaskDialog');
+    dialog.querySelector('h2').textContent = item.text || '待办';
+    dialog.querySelector('.day-actions').innerHTML = `
+      <button data-x2-action="record-open" data-id="${id}">原始记录</button>
+      <button data-today-state="pin" data-id="${id}" aria-pressed="${Boolean(meta.todayPinned)}">${meta.todayPinned ? '取消置顶' : '置顶'}</button>
+      <button data-x2-action="record-edit" data-id="${id}">改期</button>
+      <button data-today-state="wait" data-id="${id}" aria-pressed="${Boolean(meta.todayWaiting)}">${meta.todayWaiting ? '继续办理' : '标为等待'}</button>
+      <button data-action="complete" data-id="${id}">办结</button>`;
+    dialog.showModal();
   }
 
   function statusMetric(label, item, value, placeholder) {
@@ -130,7 +141,7 @@
     const dateText = now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
     return frame('今日', `<div class="day-layout">
       <section class="day-section day-priority"><div class="workspace-section-heading"><h2>今日待办</h2><button data-view="inbox">全部待办 ›</button></div>
-        ${focus.slice(0, 3).map(item => taskRow(item, date)).join('') || '<p class="workspace-empty">今天没有重点待办。</p>'}
+        ${focus.slice(0, 3).map((item, index) => taskRow(item, date, index === 0)).join('') || '<p class="workspace-empty">今天没有重点待办。</p>'}
         ${focus.length > 3 ? `<p class="workspace-empty">其余 ${focus.length - 3} 项可在全部待办查看</p>` : ''}
       </section>
       <section class="day-section day-review"><div class="workspace-section-heading"><h2>状态检视</h2><button data-view="body">健康 ›</button></div>
@@ -173,6 +184,14 @@
 
   let updating = false;
   document.addEventListener('click', async event => {
+    const taskDetail = event.target.closest('[data-today-task]');
+    if (taskDetail && vault) {
+      const item = currentItems().find(record => record.id === taskDetail.dataset.todayTask);
+      if (item) showTask(item);
+      return;
+    }
+    const taskDialog = document.querySelector('#todayTaskDialog');
+    if (event.target.closest('#todayTaskDialog .day-actions button')) taskDialog.close();
     const filter = event.target.closest('[data-today-filter]');
     if (filter) {
       summaryFilter = filter.dataset.todayFilter;

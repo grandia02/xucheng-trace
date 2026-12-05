@@ -21,22 +21,28 @@ async function derive(pass,salt){const material=await crypto.subtle.importKey('r
 async function encryptVault(data,pass){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await derive(pass,salt),plain=new TextEncoder().encode(JSON.stringify(data)),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain);return {format:'XUCHENG-ENCRYPTED-BACKUP',formatVersion:2,kdf:'PBKDF2-SHA256-600000',cipher:'AES-256-GCM',salt:b64(salt),iv:b64(iv),payload:b64(cipher),createdAt:new Date().toISOString()}}
 async function decryptVault(env,pass){if(env.format!=='XUCHENG-ENCRYPTED-BACKUP'||env.formatVersion!==2)throw Error('不支持的备份格式');const key=await derive(pass,unb64(env.salt));const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(env.iv)},key,unb64(env.payload));const data=JSON.parse(new TextDecoder().decode(plain));return migrateVault(data)}
 let persistTail=Promise.resolve();
+function queueVaultWrite(write) {
+ const job=persistTail.catch(()=>{}).then(write);
+ persistTail=job;
+ return job;
+}
+async function writeVault(data, pass) {
+ const envelope=await encryptVault({...data,updatedAt:new Date().toISOString()},pass);
+ const serialized=JSON.stringify(envelope);
+ localStorage.setItem(STORE,serialized);
+ if(localStorage.getItem(STORE)!==serialized)throw Error('本地加密数据写入校验失败');
+ try{window.AndroidBridge?.updateBackupSnapshot?.(serialized)}catch(e){}
+}
 async function persist(){
  if(!vault)throw Error('保险库已锁定');
  const owner=vault,pass=sessionPass;
  if(!pass)throw Error('加密凭据不可用，请重新解锁');
- const job=persistTail.catch(()=>{}).then(async()=>{
+ return queueVaultWrite(async()=>{
+  if(vault!==owner)throw Error('资料库已切换，请重试');
   // Capture the latest state inside the serialized write queue.
-  owner.updatedAt=new Date().toISOString();
-  const snapshot=JSON.parse(JSON.stringify(owner));
-  const env=await encryptVault(snapshot,pass);
-  const serialized=JSON.stringify(env);
-  localStorage.setItem(STORE,serialized);
-  if(localStorage.getItem(STORE)!==serialized)throw Error('本地加密数据写入校验失败');
-  try{window.AndroidBridge?.updateBackupSnapshot?.(serialized)}catch(e){}
+  await writeVault(owner,pass);
   if(vault===owner){try{syncNativeReminders()}catch(e){}}
  });
- persistTail=job;return job;
 }
 let sessionPass='';
 async function unlockWithPass(pass){
@@ -62,14 +68,88 @@ function toast(message) {
   status.textContent = String(message);
   toastTimer = setTimeout(() => { status.textContent = ''; }, 3500);
 }
-function addItem({text,domain='general',domains:domainList=null,tags=[],type='note',date=today(),time='',dueAt=null,amount=null,metadata={},priority='normal'}){
- if(!text.trim())return null;
- const ds=[...new Set((domainList&&domainList.length?domainList:[domain]).filter(Boolean))];
- const item={id:crypto.randomUUID(),spaceId:activeSpaceId,text:text.trim(),domain:ds[0]||'general',domains:ds,tags:[...new Set(tags)],type,date,time,amount:amount==null||amount===''?null:Number(amount),metadata,priority,createdAt:new Date().toISOString(),done:false,doneAt:null,completionReply:'',completionHistory:[],updatedAt:new Date().toISOString(),read:false,dueAt:dueAt||null,triageStatus:((ds.length===1&&ds[0]==='general')||/低置信/.test(metadata.confidence||''))?'pending':'filed',triageReason:((ds.length===1&&ds[0]==='general')||/低置信/.test(metadata.confidence||''))?'分类信息不足':''};
- if((type==='task'||type==='reminder')&&!item.dueAt&&date&&time)item.dueAt=`${date}T${time}:00`;
- vault.items.unshift(item);
- persist().then(()=>{render();toast('已安全保存到本地')});
- return item;
+function createCaptureItem(text) {
+ const date=$('#quickDate').value||today();
+ const time=$('#quickTime').value||'';
+ const type=captureManualType?$('#quickType').value:captureInitialType;
+ const domains=[...captureDomains];
+ return {
+  id:crypto.randomUUID(),spaceId:activeSpaceId,text,domain:domains[0]||'general',
+  domains:domains.length?domains:['general'],tags:$('#quickTags').value.split(/[，,、]/).map(t=>t.trim()).filter(Boolean),
+  type,date,time,dueAt:(type==='reminder'||type==='task')&&time?`${date}T${time}:00`:null,
+  amount:$('#quickAmount').value===''?null:Number($('#quickAmount').value),
+  metadata:{source:'manual-or-voice'},priority:$('#quickPriority').value||'normal',
+  createdAt:new Date().toISOString(),done:false,read:false,triageStatus:'pending'
+ };
+}
+let captureSaving=false;
+async function saveQuickCapture(event) {
+ if(captureSaving){event.preventDefault();return}
+ if(event.submitter?.id!=='saveQuick')return;
+ event.preventDefault();
+ const input=$('#quickText'),status=$('#quickSaveStatus'),button=$('#saveQuick');
+ if(!input.value.trim()){status.textContent='先写下一句话';input.focus();return}
+ if(!vault||!sessionPass)return;
+ const owner=vault,pass=sessionPass,item=createCaptureItem(input.value);
+ const options={manualType:captureManualType,manualDomains:captureManualDomains,
+  initialDomain:captureInitialDomain,initialType:captureInitialType,fields:new Set(captureManualFields)};
+ captureSaving=true;
+ input.readOnly=true;
+ button.disabled=true;
+ status.textContent='正在保存';
+ try{
+  await queueVaultWrite(async()=>{
+   if(vault!==owner)throw Error('资料库已切换');
+   await writeVault({...owner,items:[item,...owner.items]},pass);
+   owner.items.unshift(item);
+   if(vault===owner){try{syncNativeReminders()}catch(e){}}
+  });
+ }catch(error){
+  if(vault===owner){status.textContent='保存失败，原文已保留。请重试。';input.focus()}
+  return;
+ }finally{
+  captureSaving=false;
+  input.readOnly=false;
+  button.disabled=false;
+ }
+ if(vault!==owner)return;
+ status.textContent='';
+ $('#quickDialog').close();
+ render();
+ toast('已存本机');
+ setTimeout(()=>organizeSavedCapture(owner,pass,item,options),0);
+}
+async function organizeSavedCapture(owner,pass,item,options){
+ try{
+  const parsed=extractCapture(item.text);
+  await queueVaultWrite(async()=>{
+   if(vault!==owner||!owner.items.includes(item))return;
+   if(item.updatedAt||item.done)return;
+   const refined={...item};
+   if(!options.manualDomains&&options.initialDomain==='general'){
+    refined.domains=parsed.domains;
+    refined.domain=parsed.domain;
+   }
+   if(!options.manualType&&options.initialType==='note')refined.type=parsed.type;
+   if(!options.fields.has('quickTags'))refined.tags=parsed.tags||[];
+   if(!options.fields.has('quickDate'))refined.date=parsed.date;
+   if(!options.fields.has('quickTime'))refined.time=parsed.time||'';
+   if(!options.fields.has('quickPriority'))refined.priority=parsed.priority;
+   if(!options.fields.has('quickAmount'))refined.amount=parsed.amount;
+   if((refined.type==='task'||refined.type==='reminder')&&(refined.time||refined.type==='reminder')){
+    const time=refined.time||owner.preferences.reminders.defaultTime||'09:00';
+    refined.dueAt=`${refined.date}T${time}:00`;
+   }else refined.dueAt=null;
+   refined.metadata={...parsed.metadata,...item.metadata,confidence:parsed.confidence};
+   refined.triageStatus=refined.domain==='general'||/低置信/.test(parsed.confidence||'')?'pending':'filed';
+   await writeVault({...owner,items:owner.items.map(record=>record===item?refined:record)},pass);
+   Object.assign(item,refined);
+   if(vault===owner){try{syncNativeReminders()}catch(e){}}
+  });
+  if(vault===owner)render();
+ }catch(error){
+  if(vault===owner)toast('原文已存本机，自动整理可稍后重试');
+ }
 }
 function setView(view){currentView=view;document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#crumbTitle').textContent=view==='home'?'生活驾驶舱':(domains[view]?.name||({timeline:'人生时间轴',inbox:'通知与待办',analytics:'统计分析',calendar:'生活日历',assets:'家庭资产',settings:'系统设置'}[view]||view));$('#sidebar').classList.remove('open');render()}
 function navTo(view){setView(view)}
@@ -141,8 +221,42 @@ async function exportLegacyHandover(){
  }catch(e){toast('交接包生成失败：'+e.message)}
 }
 async function exportBackup(){const pass=prompt('\u001fXUCHENG_SECRET\u001f为这份备份设置独立密码（至少 10 位）。请离线保存，遗失后无法恢复。');if(!pass)return;if(pass.length<10){toast('备份密码至少 10 位');return}const env=await encryptVault(vault,pass);download(`XUCHENG-backup-${today()}.xuc`,new Blob([JSON.stringify(env,null,2)],{type:'application/json'}));toast('加密备份已生成')}
-function importBackup(){const input=$('#fileInput');input.value='';input.onchange=async()=>{const f=input.files[0];if(!f)return;try{const env=JSON.parse(await f.text()),pass=prompt('\u001fXUCHENG_SECRET\u001f请输入备份密码');if(!pass)return;const data=await decryptVault(env,pass);if(!confirm(`备份包含 ${data.items.length} 条生活记录、${(data.legacyRecords||[]).length} 条交接资料。恢复将替换当前本地数据，建议先导出现有备份。继续？`))return;vault=data;activeSpaceId=vault.preferences.activeSpaceId||'personal';window.AndroidBridge?.configureAutoBackup?.(vault.preferences.backup.enabled,vault.preferences.backup.intervalDays,vault.preferences.backup.retention);await persist();render();toast('备份恢复成功')}catch(e){toast('恢复失败：密码错误或文件损坏/格式不支持')}};input.click()}
-$('#legacyForm').addEventListener('submit',saveLegacy);$('#unlockBtn').addEventListener('click',unlock);$('#masterPassword').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});$('#lockBtn').addEventListener('click',lock);$('#themeBtn').addEventListener('click',async()=>{vault.preferences.theme=vault.preferences.theme==='dark'?'light':'dark';applyTheme();await persist()});$('#mobileMenu').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));$('#quickTop').addEventListener('click',()=>openQuick());$('#quickForm').addEventListener('submit',async e=>{if(e.submitter?.id!=='saveQuick')return;e.preventDefault();const text=$('#quickText').value.trim();if(!text){toast('先写下一句话');$('#quickText').focus();return}const p=captureParsed?.raw===text?captureParsed:extractCapture(text);const ds=[...captureDomains];const type=$('#quickType').value||p.type;const date=$('#quickDate').value||p.date;const time=$('#quickTime').value||p.time||'';const dueAt=(type==='task'||type==='reminder')&&(p.explicitDate||date!==today()||time||type==='reminder')?`${date}T${time||vault.preferences.reminders.defaultTime||'09:00'}:00`:null;addItem({text,domain:ds[0]||p.domain,domains:ds.length?ds:p.domains,tags:$('#quickTags').value.split(/[，,、]/).map(t=>t.trim()).filter(Boolean),type,date,time,dueAt,amount:$('#quickAmount').value===''?null:Number($('#quickAmount').value),priority:$('#quickPriority').value||'normal',metadata:{...(p.metadata||{}),confidence:p.confidence,source:'manual-or-voice',extractor:'local-rules-v2'}});$('#quickDialog').close()});
+function importBackup(){
+ const input=$('#fileInput');
+ input.value='';
+ input.onchange=async()=>{
+  const file=input.files[0],owner=vault,key=sessionPass;
+  if(!file||!owner||!key)return;
+  try{
+   const envelope=JSON.parse(await file.text());
+   const password=prompt('\u001fXUCHENG_SECRET\u001f请输入备份密码');
+   if(!password)return;
+   const candidate=await decryptVault(envelope,password);
+   const ids=new Set();
+   for(const item of candidate.items){
+    if(typeof item.id!=='string'||!item.id||ids.has(item.id))throw Error('记录标识异常');
+    ids.add(item.id);
+   }
+   if(vault!==owner||!confirm(`恢复将替换当前资料库。备份包含 ${candidate.items.length} 条记录，继续？`))return;
+   await queueVaultWrite(async()=>{
+    if(vault!==owner)throw Error('资料库已切换');
+    const previous=localStorage.getItem(STORE);
+    if(previous)localStorage.setItem(STORE+'.previous',previous);
+    await writeVault(candidate,key);
+    if(vault===owner){
+     vault=candidate;
+     activeSpaceId=candidate.preferences.activeSpaceId||'personal';
+     try{syncNativeReminders()}catch(e){}
+    }
+   });
+   if(vault===candidate){render();toast('备份恢复成功')}
+  }catch(error){if(vault===owner)toast('恢复失败，原资料库已保留')}
+ };
+ input.click();
+}
+$('#legacyForm').addEventListener('submit',saveLegacy);$('#unlockBtn').addEventListener('click',unlock);$('#masterPassword').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});$('#lockBtn').addEventListener('click',lock);$('#themeBtn').addEventListener('click',async()=>{vault.preferences.theme=vault.preferences.theme==='dark'?'light':'dark';applyTheme();await persist()});$('#mobileMenu').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));$('#quickTop').addEventListener('click',()=>openQuick());$('#quickForm').addEventListener('submit',saveQuickCapture);
+$('#quickDialog').addEventListener('cancel',e=>{if(captureSaving)e.preventDefault()});
+$('#captureVoice').addEventListener('click',()=>openQuickAndRecognize(true));
 $('#mainNav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)setView(b.dataset.view)});$('#content').addEventListener('click',async e=>{const v=e.target.closest('[data-view]');if(v){setView(v.dataset.view);return}const d=e.target.closest('[data-domain]');if(d){setView(d.dataset.domain);return}const f=e.target.closest('[data-filter]');if(f){activeFilter=f.dataset.filter;render();return}const a=e.target.closest('[data-action]');if(!a)return;const act=a.dataset.action;if(act==='quick')openQuick(a.dataset.domain||'general',a.dataset.type||'note');if(act==='toggle'){const it=vault.items.find(x=>x.id===a.dataset.id);if(it)it.done=!it.done;await persist();render()}if(act==='delete'){if(confirm('确定删除这条记录？')){window.AndroidBridge?.cancelReminder?.(a.dataset.id);window.AndroidBridge?.cancelReminder?.(a.dataset.id);vault.items=vault.items.filter(x=>x.id!==a.dataset.id);await persist();render()}}if(act==='legacy-add')openLegacyDialog();if(act==='legacy-close')$('#legacyDialog').close();if(act==='legacy-toggle'){const r=vault.legacyRecords.find(x=>x.id===a.dataset.id);if(r)r.verified=!r.verified;await persist();render()}if(act==='legacy-delete'){if(confirm('确定删除这项交接资料？')){window.AndroidBridge?.cancelReminder?.('legacy-'+a.dataset.id);window.AndroidBridge?.cancelReminder?.('legacy-'+a.dataset.id);vault.legacyRecords=vault.legacyRecords.filter(x=>x.id!==a.dataset.id);await persist();render()}}if(act==='legacy-export')exportLegacyHandover();if(act==='legacy-guide')alert('交接准备建议：\\n1. 列出银行及支付账户，记录官方查询渠道，不保存明文密码。\\n2. 汇总保单、被保险人、受益人和理赔入口。\\n3. 列出手机号、邮箱、云盘和重要数字账户。\\n4. 盘点订阅、自动扣费、贷款及合同。\\n5. 指定可信联系人，明确资料开放条件和法律手续。\\n6. 定期导出加密备份，并实际演练恢复。');if(act==='export')exportBackup();if(act==='import')importBackup();if(act==='summary')alert(`当前记录：${vault.items.length} 条\n加密格式：v2\n数据位置：本设备浏览器存储`);if(act==='wipe'&&confirm('此操作不可撤销。请确认已经导出备份。确定清空本地全部数据？')){localStorage.removeItem(STORE);lock()}});
 $('#content').addEventListener('click',async e=>{const t=e.target.closest('[data-theme]');if(t){vault.preferences.theme=t.dataset.theme;applyTheme();await persist();toast('主题已更新')}});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));window.addEventListener('beforeunload',()=>{vault=null;sessionPass=''});
@@ -312,6 +426,8 @@ function analyticsView(){
 }
 function openQuick(domain='general',type='note',prefill=''){
  if(!vault)return;
+ if(captureSaving)return;
+ $('#quickSaveStatus').textContent='';
  captureDomains=new Set(domain&&domain!=='general'?[domain]:[]);
  captureParsed=null;captureManualType=false;captureManualDomains=false;captureManualFields.clear();captureInitialDomain=domain;captureInitialType=type;
  $('#quickText').value=prefill||'';
@@ -426,16 +542,16 @@ function settingsView(){
 
 let captureManualType=false,captureManualDomains=false,captureManualFields=new Set(),captureInitialDomain='general',captureInitialType='note';
 let pressTimer=null,pressedLong=false,suppressClickUntil=0,hiddenAt=0;
-function openQuickAndRecognize(){
+function openQuickAndRecognize(keepDraft=false){
  if(!vault)return;
- if(window.AndroidBridge?.startVoiceInput){openQuick();window.AndroidBridge.startVoiceInput();return}
+ if(window.AndroidBridge?.startVoiceInput){if(!keepDraft)openQuick();window.AndroidBridge.startVoiceInput();return}
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){openQuick();toast('系统语音服务不可用，可使用输入法听写');return}
+ if(!SR){if(!keepDraft)openQuick();toast('系统语音服务不可用，可使用输入法听写');return}
  const rec=new SR();rec.lang='zh-CN';rec.interimResults=false;
  rec.onresult=e=>window.XuchengVoiceResult(e.results[0][0].transcript,'');
- rec.onerror=()=>{openQuick();toast('语音识别未成功')};rec.start()
+ rec.onerror=()=>{if(!keepDraft)openQuick();toast('语音识别未成功')};rec.start()
 }
-window.XuchengVoiceResult=(text,error)=>{if(!vault)return;if(text)openQuick('general','note',text);else toast(error||'没有识别到语音')};
+window.XuchengVoiceResult=(text,error)=>{if(!vault)return;if(text&&$('#quickDialog').open&&!captureSaving){const input=$('#quickText');input.value=[input.value,text].filter(Boolean).join('\n');renderExtraction();input.focus()}else if(text)openQuick('general','note',text);else toast(error||'没有识别到语音')};
 const recordButton=$('#dockCapture');
 recordButton?.addEventListener('pointerdown',e=>{if(!vault||e.button!==0)return;pressedLong=false;pressTimer=setTimeout(()=>{pressedLong=true;suppressClickUntil=Date.now()+1500;openQuickAndRecognize()},420)});
 for(const ev of ['pointerup','pointercancel','pointerleave'])recordButton?.addEventListener(ev,()=>{clearTimeout(pressTimer);pressTimer=null});
@@ -459,7 +575,7 @@ let quickComposing=false;
 $('#quickText')?.addEventListener('compositionstart',()=>{quickComposing=true;clearTimeout(window.xuchengExtractTimer)});
 $('#quickText')?.addEventListener('compositionend',()=>{quickComposing=false;clearTimeout(window.xuchengExtractTimer);renderExtraction()});
 $('#quickText')?.addEventListener('input',e=>{if(quickComposing||e.isComposing)return;clearTimeout(window.xuchengExtractTimer);window.xuchengExtractTimer=setTimeout(renderExtraction,100)});
-$('#quickForm')?.addEventListener('submit',e=>{if(e.submitter?.id==='saveQuick'&&captureParsed?.raw!==$('#quickText').value.trim())renderExtraction()},{capture:true});
+
 $('#taskCompleteForm')?.addEventListener('submit',async e=>{e.preventDefault();if(!vault||!completionTaskId)return;await completeTask(completionTaskId,$('#completionReply').value);$('#taskCompleteDialog').close();completionTaskId=null});
 $('#cancelComplete')?.addEventListener('click',()=>{$('#taskCompleteDialog').close();completionTaskId=null});
 function prefs(){return vault.preferences}
