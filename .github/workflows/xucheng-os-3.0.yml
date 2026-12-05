@@ -153,10 +153,10 @@ jobs:
           "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -Ws /tmp/xucheng_llm.so | grep "Java_com_xucheng_os_LocalModelEngine_nativeGenerate" > delivery/native-llm-symbol.txt
           cp "$APK" delivery/XUCHENG-OS-5.0.0-debug.apk
           zip -qr delivery/XUCHENG-OS-5.0.0-source.zip xucheng-android docs/XUCHENG-OS-3.0-PRD-ARCHITECTURE.md docs/XUCHENG-OS-3.0-REVIEW.md docs/XUCHENG-OS-3.0-UPGRADE.md docs/XUCHENG-OS-3.1-DESIGN.md docs/XUCHENG-OS-5.0-DESIGN-SYSTEM.md docs/XUCHENG-OS-5.0-ARCHITECTURE.md docs/XUCHENG-OS-5.0-QUALITY-GATES.md README.md xucheng-android/CHANGELOG-5.0.0.md -x '*/build/*' '*/.gradle/*' '*/.cxx/*' '*/third_party/*'
-          (cd delivery && sha256sum XUCHENG-OS-3.1.3-debug.apk XUCHENG-OS-3.1.3-source.zip > SHA256SUMS.txt)
+          (cd delivery && sha256sum XUCHENG-OS-5.0.0-debug.apk XUCHENG-OS-5.0.0-source.zip > SHA256SUMS.txt)
           cat delivery/SHA256SUMS.txt
           head -1 delivery/app-badging.txt
-          ls -lh delivery/XUCHENG-OS-3.1.3-debug.apk
+          ls -lh delivery/XUCHENG-OS-5.0.0-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: XUCHENG-OS-5.0.0-Android-delivery
