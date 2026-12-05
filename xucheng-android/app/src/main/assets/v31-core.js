@@ -109,6 +109,17 @@ function normalize(v){
  v.assets=arr(v.assets).map(a=>({...a,valuationHistory:history(a)}));
  return v;
 }
+function upsertAsset(v,item,id,scopeId){
+ const rows=arr(v.assets),key=str(id||item?.id);if(!item||!key)throw Error('资产标识无效');const matches=rows.filter(x=>x.id===key);
+ if(id){if(matches.length!==1)throw Error(matches.length?'资产标识重复，已阻止覆盖':'待编辑资产不存在，已阻止误新增');const old=matches[0],oldSpace=old.spaceId||'personal';if(scopeId&&oldSpace!==scopeId)throw Error('资产所属空间已变化，请刷新后重试');const next=rows.map(x=>x.id===key?{...old,...item,id:key,spaceId:oldSpace,createdAt:old.createdAt||item.createdAt}:x);if(next.length!==rows.length||next.filter(x=>x.id===key).length!==1)throw Error('资产更新完整性校验失败');v.assets=next;return next.find(x=>x.id===key)}
+ if(matches.length)throw Error('资产标识冲突，请重试');const next=[item,...rows];if(next.length!==rows.length+1||next.filter(x=>x.id===key).length!==1)throw Error('资产新增完整性校验失败');v.assets=next;return item;
+}
+function integrityAudit(v){
+ const specs=[['items','生活记录'],['legacyRecords','交接资料'],['assets','资产'],['projects','项目'],['projectGroups','项目组'],['projectNodes','项目目录'],['documents','文档'],['deletedDocuments','回收站文件'],['typedObjects','专业对象'],['relationships','关联关系'],['modulePackages','扩展模块']],issues=[],counts={};
+ for(const [key,label] of specs){const rows=v?.[key];counts[key]=Array.isArray(rows)?rows.length:0;if(!Array.isArray(rows)){issues.push(label+'数据结构不是数组');continue}const seen=new Set();for(const row of rows){const rowId=key==='modulePackages'?row?.manifest?.id:row?.id;if(!row||typeof row!=='object'||!rowId){issues.push(label+'存在缺少标识的数据');continue}if(seen.has(rowId))issues.push(label+'存在重复标识：'+rowId);seen.add(rowId)}}
+ const spaceIds=new Set(arr(v?.spaces).map(x=>x.id));for(const key of ['items','legacyRecords','assets','projects','documents','typedObjects'])for(const row of arr(v?.[key]))if(row?.spaceId&&!spaceIds.has(row.spaceId))issues.push(key+'存在未知空间：'+row.spaceId);
+ return {ok:issues.length===0,issues:[...new Set(issues)],counts};
+}
 function modules(v){return [...Object.values(builtin),...arr(v.modulePackages).filter(p=>p.installed).map(p=>p.manifest)]}
 function moduleBy(v,id){return builtin[id]||arr(v.modulePackages).find(p=>p.manifest.id===id&&p.installed)?.manifest||null}
 function enabled(v,id){if(Object.hasOwn(builtin,id))return v.preferences?.modules?.[id]!==false;return !!arr(v.modulePackages).find(p=>p.manifest.id===id&&p.installed&&p.enabled)}
@@ -235,5 +246,5 @@ function moneyStats(v,s,month){
 }
 function measurements(v,s,id){return objects(v,s,'body','measurement').filter(o=>o.data.metric===id).sort((a,b)=>a.data.date.localeCompare(b.data.date)).map(o=>({id:o.id,date:o.data.date,value:o.data.value}))}
 function practices(v,s,id){return objects(v,s,'skill','practice').filter(o=>o.data.skill===id).sort((a,b)=>a.data.date.localeCompare(b.data.date))}
-root.XuchengV31Core=Object.freeze({builtin,template,normalize,validateManifest,install,setModule,modules,moduleBy,enabled,objects,schema,validateData,objectName,children,removeObject,linkEvidence,unlinkEvidence,evidence,history,assetSummary,assetTrend,calendar,typedEvents,reminders,search,moneyStats,measurements,practices,day,parseDay,shift,monthStart,monthShift,wkStart,cents});
+root.XuchengV31Core=Object.freeze({builtin,template,normalize,upsertAsset,integrityAudit,validateManifest,install,setModule,modules,moduleBy,enabled,objects,schema,validateData,objectName,children,removeObject,linkEvidence,unlinkEvidence,evidence,history,assetSummary,assetTrend,calendar,typedEvents,reminders,search,moneyStats,measurements,practices,day,parseDay,shift,monthStart,monthShift,wkStart,cents});
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -171,6 +171,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         @JavascriptInterface public boolean localModelSupported(){return localModel!=null&&localModel.supported();}
         @JavascriptInterface public boolean localModelReady(){return localModel!=null&&localModel.ready();}
         @JavascriptInterface public boolean localModelBusy(){return localModel!=null&&localModel.busy();}
+        @JavascriptInterface public String localModelDiagnostics(){return localModel==null?"本机模型引擎尚未初始化":localModel.diagnostics();}
         @JavascriptInterface public void pickLocalModel(){runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");startActivityForResult(i,REQUEST_LOCAL_MODEL);}catch(Exception e){js("XuchengLocalModelStatus","","无法打开文件选择器");}});}
         @JavascriptInterface public void downloadLocalModel(){localModel.download((m,e)->js("XuchengLocalModelStatus",m,e));}
         @JavascriptInterface public void cancelLocalModel(){if(localModel!=null)localModel.cancel();}
@@ -307,9 +308,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         try{java.net.InetAddress a=java.net.InetAddress.getByName(host);return a.isLoopbackAddress()||a.isSiteLocalAddress();}catch(Exception e){return false;}
     }
     private void requestAI(String raw){
-        String id="";java.net.HttpURLConnection conn=null;
+        String id="",mode="";java.net.HttpURLConnection conn=null;
         try{
-            org.json.JSONObject q=new org.json.JSONObject(raw);id=q.getString("id");String mode=q.getString("mode");if("device".equals(mode)){String result=localModel.generate(q);js("XuchengAIResult",id,result,"");return;}String base=q.getString("baseUrl").trim(),model=q.getString("model").trim(),key=q.optString("apiKey");
+            org.json.JSONObject q=new org.json.JSONObject(raw);id=q.getString("id");mode=q.getString("mode");if("device".equals(mode)){String result=localModel.generate(q);js("XuchengAIResult",id,result,"");return;}String base=q.getString("baseUrl").trim(),model=q.getString("model").trim(),key=q.optString("apiKey");
             java.net.URL u=new java.net.URL(base);boolean https="https".equals(u.getProtocol()),http="http".equals(u.getProtocol());
             if(u.getUserInfo()!=null||u.getQuery()!=null||u.getRef()!=null||model.isEmpty())throw new IllegalArgumentException("无效网关地址或模型");
             if("cloud".equals(mode)){if(!https||!q.optBoolean("allowCloud"))throw new IllegalArgumentException("云端需要 HTTPS 与明确授权");}
@@ -325,7 +326,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             try(java.io.InputStream in=conn.getInputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>2097152)throw new IllegalStateException("响应过大");out.write(b,0,n);}}
             String answer=new org.json.JSONObject(out.toString("UTF-8")).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
             js("XuchengAIResult",id,answer,"");
-        }catch(Exception e){js("XuchengAIResult",id,"",e instanceof IllegalArgumentException||e instanceof IllegalStateException?e.getMessage():"AI 连接失败，请检查服务地址、网络和密钥");}
+        }catch(Exception e){String message="device".equals(mode)?(e.getMessage()==null?"本机推理失败，请检查模型和设备内存":e.getMessage()):(e instanceof IllegalArgumentException||e instanceof IllegalStateException?e.getMessage():"AI 连接失败，请检查服务地址、网络和密钥");js("XuchengAIResult",id,"",message);}
         finally{if(conn!=null)conn.disconnect();}
     }
 

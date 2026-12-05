@@ -10,8 +10,8 @@ android {
         applicationId 'com.xucheng.os3'
         minSdk 26
         targetSdk 34
-        versionCode 301002
-        versionName '3.1.2'
+        versionCode 301003
+        versionName '3.1.3'
         externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static', '-DLLAMA_SOURCE_DIR=' + (System.getenv('XUCHENG_LLAMA_SRC') ?: rootProject.file('third_party/llama.cpp').absolutePath); targets 'xucheng_llm' } }
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }

@@ -24,17 +24,19 @@ let persistTail=Promise.resolve();
 async function persist(){
  if(!vault)throw Error('保险库已锁定');
  const owner=vault,pass=sessionPass;
- owner.updatedAt=new Date().toISOString();
- const snapshot=JSON.parse(JSON.stringify(owner));
+ if(!pass)throw Error('加密凭据不可用，请重新解锁');
  const job=persistTail.catch(()=>{}).then(async()=>{
+  // Capture the latest state inside the serialized write queue.
+  owner.updatedAt=new Date().toISOString();
+  const snapshot=JSON.parse(JSON.stringify(owner));
   const env=await encryptVault(snapshot,pass);
   const serialized=JSON.stringify(env);
   localStorage.setItem(STORE,serialized);
+  if(localStorage.getItem(STORE)!==serialized)throw Error('本地加密数据写入校验失败');
   try{window.AndroidBridge?.updateBackupSnapshot?.(serialized)}catch(e){}
   if(vault===owner){try{syncNativeReminders()}catch(e){}}
  });
- persistTail=job;
- return job;
+ persistTail=job;return job;
 }
 let sessionPass='';
 async function unlockWithPass(pass){

@@ -30,10 +30,29 @@ final class LocalModelEngine {
     private final AtomicBoolean busy=new AtomicBoolean(false);
     private volatile boolean cancelled;
     private volatile HttpURLConnection currentConnection;
+    private volatile long verifiedLength=-1,verifiedModified=-1;
     LocalModelEngine(Context c){context=c.getApplicationContext();modelDir=new File(c.getFilesDir(),"xucheng-local-model");}
     boolean supported(){return LOADED;}
-    boolean ready(){return LOADED&&file().isFile()&&file().length()>100_000_000L;}
+    private String fileProblem(){
+        if(!LOADED)return "端侧推理原生库未加载；请确认安装的是 ARM64 完整版 APK。";
+        File f=file();if(!f.isFile())return "尚未找到本机模型文件。";
+        long n=f.length();if(n<100_000_000L||n>700_000_000L)return "模型文件大小异常（"+(n/1_000_000L)+" MB），请重新下载或导入。";
+        try(InputStream in=new FileInputStream(f)){if(in.read()!='G'||in.read()!='G'||in.read()!='U'||in.read()!='F')return "模型文件头不是 GGUF，文件可能损坏。";}
+        catch(Exception e){return "模型文件无法读取："+(e.getMessage()==null?"未知错误":e.getMessage());}
+        return "模型文件可读取（"+(n/1_000_000L)+" MB），原生推理库已加载；仍需执行一次真实推理自检。";
+    }
+    boolean ready(){return fileProblem().startsWith("模型文件可读取");}
+    String diagnostics(){return fileProblem();}
     boolean busy(){return busy.get();}
+    private File file(){return new File(modelDir,MODEL);}
+    private void verifyFile()throws Exception{
+        File f=file();long n=f.length(),modified=f.lastModified();if(verifiedLength==n&&verifiedModified==modified)return;
+        MessageDigest digest=MessageDigest.getInstance("SHA-256");
+        try(InputStream in=new BufferedInputStream(new FileInputStream(f))){byte[] buf=new byte[1_048_576];int count;while((count=in.read(buf))!=-1){checkCancel();digest.update(buf,0,count);}}
+        StringBuilder hex=new StringBuilder();for(byte b:digest.digest())hex.append(String.format(Locale.ROOT,"%02x",b&255));
+        if(!SHA256.equalsIgnoreCase(hex.toString()))throw new IOException("模型文件 SHA-256 校验失败。请重新下载官方 Q4_K_M 模型。");
+        verifiedLength=n;verifiedModified=modified;
+    }
     private File file(){return new File(modelDir,MODEL);}
     private static native byte[] nativeGenerate(String path,byte[] prompt,int maxTokens,int threads);
     private static native void nativeCancel();
@@ -68,6 +87,7 @@ final class LocalModelEngine {
             if(!SHA256.equalsIgnoreCase(shaHex(digest.digest())))throw new IOException("SHA-256 不匹配。仅接受本版本推荐的官方 Q4_K_M 模型。");
             try(InputStream in=new FileInputStream(temp)){if(in.read()!='G'||in.read()!='G'||in.read()!='U'||in.read()!='F')throw new IOException("不是 GGUF 模型");}
             java.nio.file.Files.move(temp.toPath(),file().toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING,java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            verifiedLength=file().length();verifiedModified=file().lastModified();
         }finally{temp.delete();}
     }
     void importUri(Uri uri,BiConsumer<String,String> status){
@@ -110,12 +130,13 @@ final class LocalModelEngine {
     }
     synchronized void delete(BiConsumer<String,String> status){
         if(busy()){status.accept("","请先停止模型操作");return;}
-        if(!file().exists()||file().delete())status.accept("模型已移除","");else status.accept("","删除模型失败");
+        if(!file().exists()||file().delete()){verifiedLength=-1;verifiedModified=-1;status.accept("模型已移除","");}else status.accept("","删除模型失败");
     }
     String generate(JSONObject request)throws Exception{
-        if(!ready())throw new IOException("尚未安装端侧模型");
+        if(!ready())throw new IOException(diagnostics());
         if(!begin())throw new IOException("端侧模型忙，请稍后再试");
         try{
+            verifyFile();
             JSONArray messages=request.getJSONArray("messages");
             if(messages.length()<1||messages.length()>8)throw new IOException("消息数量超出端侧限制");
             StringBuilder prompt=new StringBuilder();

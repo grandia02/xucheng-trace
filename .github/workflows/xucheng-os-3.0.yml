@@ -1,4 +1,4 @@
-name: XUCHENG OS 3.1.2 Android delivery
+name: XUCHENG OS 3.1.3 Android delivery
 on:
   push:
     branches: [feature/xucheng-os-3.0]
@@ -120,6 +120,7 @@ jobs:
           node --check app/src/main/assets/v31-core.js
           node --check app/src/main/assets/v31-ui.js
           node --check app/src/main/assets/v312.js
+          node --check app/src/main/assets/v313.js
           for t in tests/*.test.mjs; do node "$t"; done
       - name: Build Android APK
         working-directory: xucheng-android
@@ -138,16 +139,16 @@ jobs:
           echo "Stable signing key matches APK certificate: $APK_SHA"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > delivery/app-badging.txt
           grep -q "versionName='3.1.2'" delivery/app-badging.txt
-          grep -q "versionCode='301002'" delivery/app-badging.txt
+          grep -q "versionCode='301003'" delivery/app-badging.txt
           grep -q "name='com.xucheng.os3'" delivery/app-badging.txt
-          for asset in app.js v2.js v2.css v3-core.js v3.js v3.css v31-core.js v31-ui.js v31.css v312.js v312.css llama-LICENSE.txt classifier.js index.html sw.js sherpa-zh/encoder.onnx sherpa-zh/decoder.onnx sherpa-zh/joiner.onnx sherpa-zh/tokens.txt; do
+          for asset in app.js v2.js v2.css v3-core.js v3.js v3.css v31-core.js v31-ui.js v31.css v312.js v312.css v313.js v313.css llama-LICENSE.txt classifier.js index.html sw.js sherpa-zh/encoder.onnx sherpa-zh/decoder.onnx sherpa-zh/joiner.onnx sherpa-zh/tokens.txt; do
             unzip -p "$APK" "assets/$asset" > "/tmp/$(basename "$asset")"
             cmp "/tmp/$(basename "$asset")" "xucheng-android/app/src/main/assets/$asset"
           done
           unzip -p "$APK" lib/arm64-v8a/libxucheng_llm.so > /tmp/xucheng_llm.so
           test -s /tmp/xucheng_llm.so
           "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -Ws /tmp/xucheng_llm.so | grep "Java_com_xucheng_os_LocalModelEngine_nativeGenerate" > delivery/native-llm-symbol.txt
-          cp "$APK" delivery/XUCHENG-OS-3.1.2-debug.apk
+          cp "$APK" delivery/XUCHENG-OS-3.1.3-debug.apk
           zip -qr delivery/XUCHENG-OS-3.1.2-source.zip xucheng-android docs/XUCHENG-OS-3.0-PRD-ARCHITECTURE.md docs/XUCHENG-OS-3.0-REVIEW.md docs/XUCHENG-OS-3.0-UPGRADE.md docs/XUCHENG-OS-3.1-DESIGN.md -x '*/build/*' '*/.gradle/*' '*/.cxx/*' '*/third_party/*'
           (cd delivery && sha256sum XUCHENG-OS-3.1.2-debug.apk XUCHENG-OS-3.1.2-source.zip > SHA256SUMS.txt)
           cat delivery/SHA256SUMS.txt

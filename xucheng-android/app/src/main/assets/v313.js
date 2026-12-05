@@ -1,0 +1,1 @@
+(function(){'use strict';const q=s=>document.querySelector(s);document.addEventListener('close',e=>{if(e.target?.id==='x2PasswordEdit'&&q('#x2Secret'))q('#x2Secret').value='';if(e.target?.id==='x2PasswordUnlock'){for(const id of ['x2Master','x2Confirm'])if(q('#'+id))q('#'+id).value='';}},true);})();
