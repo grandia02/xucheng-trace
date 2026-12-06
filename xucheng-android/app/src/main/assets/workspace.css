@@ -153,3 +153,12 @@ body.dark .day-task.day-featured { background: #203930; }
 .capture-options > summary { cursor: pointer; min-height: 42px; display: flex; align-items: center; }
 #quickSaveStatus { color: var(--workspace-muted); margin: 0; }
 #quickSaveStatus:empty { display: none; }
+
+.day-date-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.day-date-tools button, .day-date-tools input { min-height: 48px; color: var(--workspace-ink); background: var(--workspace-surface); border: 1px solid var(--workspace-rule); border-radius: 8px; }
+.day-date-tools button { min-width: 48px; padding: 0 10px; }
+.day-date-tools button:disabled { opacity: .48; }
+.day-date-tools input { min-width: 0; max-width: 100%; padding: 0 8px; font-variant-numeric: tabular-nums; }
+body.dark .day-date-tools input { color-scheme: dark; }
+.day-ledger-group h3 { margin: 16px 0 4px; font-size: 13px; font-weight: 600; color: var(--workspace-muted); }
+.day-ledger-row > span { font-variant-numeric: tabular-nums; }

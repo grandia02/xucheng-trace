@@ -127,11 +127,29 @@
   }
 
   let summaryFilter = 'all';
+  let summaryDate = '';
+  let summarySpace = '';
+
+  function shiftDay(value, offset) {
+    const day = new Date(value + 'T12:00:00');
+    day.setDate(day.getDate() + offset);
+    return root.XuchengV31Core.day(day);
+  }
+
   function today() {
     const now = new Date();
     const date = root.XuchengV31Core.day(now);
-    const { focus, waiting, summary, sleep, energy } = dayOverview(currentItems(), date, completionDate);
-    const visible = summary.filter(entry => summaryFilter === 'all' || entry.group === summaryFilter);
+    const items = currentItems();
+    const { focus, waiting, sleep, energy, summary: todaySummary } = dayOverview(items, date, completionDate);
+    if (summarySpace !== activeSpaceId) {
+      summarySpace = activeSpaceId;
+      summaryDate = '';
+      summaryFilter = 'all';
+    }
+    const selected = summaryDate || date;
+    const summary = selected === date ? todaySummary : dayOverview(items, selected, completionDate).summary;
+    const visible = summary.filter(entry => summaryFilter === 'all' ||
+      (summaryFilter === 'done' ? entry.completed : entry.group === summaryFilter && !entry.completed));
     const counts = summary.reduce((result, entry) => {
       if (entry.completed) result.done++;
       else if (entry.group === 'plan') result.planned++;
@@ -154,11 +172,20 @@
       </section>
       <section class="day-section day-ledger"><div class="workspace-section-heading"><h2>一日汇总表</h2>
         <button data-view="calendar">日历 ›</button></div>
+        <div class="day-date-tools" aria-label="汇总日期">
+          <button data-summary-day="previous" aria-label="前一天">‹</button>
+          <input id="summaryDate" type="date" value="${escape(selected)}" max="${date}" aria-label="选择汇总日期">
+          <button data-summary-day="next" aria-label="后一天" ${selected >= date ? 'disabled' : ''}>›</button>
+          ${selected !== date ? '<button data-summary-day="today">回到今天</button>' : ''}
+        </div>
         <p class="day-counts">${counts.planned} 项安排 · ${counts.done} 项办结 · ${counts.recorded} 条记录</p>
-        <div class="day-filters" aria-label="汇总筛选">${[['all','全部'],['plan','安排'],['record','记录']].map(([key,label]) =>
+        <div class="day-filters" aria-label="汇总筛选">${[['all','全部'],['plan','安排'],['done','办结'],['record','记录']].map(([key,label]) =>
           `<button data-today-filter="${key}" aria-pressed="${summaryFilter === key}">${label}</button>`).join('')}</div>
-        ${visible.map(({ item, completed, time, group }) => `<div class="day-ledger-row"><span>${escape(time || '未定时')}</span>
-          ${recordLink(item)}<small>${completed ? '已办结' : item.metadata?.todayWaiting ? '等待' : item.type === 'event' ? '日程' : group === 'plan' ? '待办' : '记录'}</small></div>`).join('')
+        ${[['有时间', visible.filter(entry => entry.time)], ['未指定时间', visible.filter(entry => !entry.time)]]
+          .filter(([, rows]) => rows.length)
+          .map(([label, rows]) => `<section class="day-ledger-group" aria-label="${label}"><h3>${label}</h3>
+            ${rows.map(({ item, completed, time, group }) => `<div class="day-ledger-row"><span>${escape(time || '—')}</span>
+              ${recordLink(item)}<small>${completed ? '已办结' : item.done ? '安排' : item.metadata?.todayWaiting ? '等待' : item.type === 'event' ? '日程' : group === 'plan' ? '待办' : '记录'}</small></div>`).join('')}</section>`).join('')
           || '<p class="workspace-empty">这一天暂时没有这类事项。</p>'}
       </section></div>`, dateText);
   }
@@ -192,6 +219,16 @@
     }
     const taskDialog = document.querySelector('#todayTaskDialog');
     if (event.target.closest('#todayTaskDialog .day-actions button')) taskDialog.close();
+    const dateButton = event.target.closest('[data-summary-day]');
+    if (dateButton && vault) {
+      const current = root.XuchengV31Core.day(new Date());
+      const direction = dateButton.dataset.summaryDay;
+      summaryDate = direction === 'today' ? '' : shiftDay(summaryDate || current, direction === 'previous' ? -1 : 1);
+      if (summaryDate >= current) summaryDate = '';
+      root.render();
+      document.querySelector('#summaryDate')?.focus({ preventScroll: true });
+      return;
+    }
     const filter = event.target.closest('[data-today-filter]');
     if (filter) {
       summaryFilter = filter.dataset.todayFilter;
@@ -223,6 +260,15 @@
       updating = false;
       if (vault === owner) root.render();
     }
+  });
+
+  document.addEventListener('change', event => {
+    if (event.target.id !== 'summaryDate' || !vault) return;
+    const current = root.XuchengV31Core.day(new Date());
+    const selected = event.target.value;
+    summaryDate = selected && selected < current ? selected : '';
+    root.render();
+    document.querySelector('#summaryDate')?.focus({ preventScroll: true });
   });
 
   let switching = false;
